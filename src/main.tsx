@@ -28,15 +28,15 @@ function App(){
   raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);ro.disconnect();d.dispose();dance.current=null;};
  },[]);
  useEffect(()=>dance.current?.palette(palette),[palette]);
- function flash(lane:0|1,n:number,v:number){const p=pulses.current[lane];p.energy=Math.min(1,p.energy+.20+v/180);p.pitch=p.pitch*.7+(n-21)/87*.3;p.density=Math.min(1,p.density+.15);}
- function stop(){generation.current++;const r=runtime.current;runtime.current=null;if(r){clearInterval(r.timer);r.replyTimers.forEach(t=>clearTimeout(t));void r.sound.close();}if(pending.current){void pending.current.close();pending.current=null;}setLoading(false);setPlaying(false);}
+ function flash(lane:0|1,n:number,v:number){const p=pulses.current[lane];p.energy=Math.min(1,p.energy+.20+v/180);p.pitch=p.pitch*.7+(n-21)/87*.3;p.density=Math.min(1,p.density+.15);dance.current?.note(lane,n,v);}
+ function stop(){generation.current++;pulses.current=[calm(),calm()];dance.current?.resetNotes();const r=runtime.current;runtime.current=null;if(r){clearInterval(r.timer);r.replyTimers.forEach(t=>clearTimeout(t));void r.sound.close();}if(pending.current){void pending.current.close();pending.current=null;}setLoading(false);setPlaying(false);}
  async function begin(nextStyle=style){
   stop();const g=++generation.current;setLoading(true);setStatus('');setStats({time:0,a:0,b:0,overlap:0,mode:'écoute'});const sound=new PianoSound();pending.current=sound;
   try{await sound.start();if(g!==generation.current){await sound.close();return;}
    pending.current=null;const r:Runtime={engine:new Interweaver(),pianist:new VirtualPianist(nextStyle),sound,start:performance.now(),timer:0,replyTimers:new Map(),counts:[0,0],overlap:0,last:0,activePlayer:new Set(),activePartner:new Set(),lastPlayer:0,lastPartner:0};runtime.current=r;
    r.timer=window.setInterval(()=>{
     if(runtime.current!==r)return;const now=performance.now()-r.start;
-    for(const ev of r.pianist.tick(now)){const [kind,n,v]=ev.data;if(kind===144&&v>0){r.engine.on(n,v,now);r.sound.on(0,n,v);r.activePlayer.add(n);r.counts[0]++;r.lastPlayer=now;flash(0,n,v);}else{r.engine.off(n);r.sound.off(0,n);r.activePlayer.delete(n);}}
+    for(const ev of r.pianist.tick(now)){const [kind,n,v]=ev.data;if(kind===144&&v>0){for(const partner of [...r.activePartner]){const interval=((partner-n)%12+12)%12;if(partner===n||([1,2,6,10,11].includes(interval)&&Math.abs(partner-n)<10)){const timer=r.replyTimers.get(partner);if(timer)clearTimeout(timer);r.replyTimers.delete(partner);r.activePartner.delete(partner);r.sound.off(1,partner);}}r.engine.on(n,v,now);r.sound.on(0,n,v);r.activePlayer.add(n);r.counts[0]++;r.lastPlayer=now;flash(0,n,v);}else{r.engine.off(n);r.sound.off(0,n);r.activePlayer.delete(n);}}
     const c=controls.current;r.engine.configure(c.orizon,c.flags);
     if(c.solo||c.presence===0||(!c.flags.echo&&!c.flags.tressage&&!c.flags.derive)){for(const [n,t] of r.replyTimers){clearTimeout(t);r.sound.off(1,n);}r.replyTimers.clear();r.activePartner.clear();}
     else for(const note of r.engine.tick(now,c.presence)){
@@ -54,7 +54,7 @@ function App(){
  const colors=PALETTES[palette];
  useEffect(()=>{runtime.current?.sound.configure(config.flags);},[config.flags,playing]);
  return <main>
-  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.3</div></header>
+  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.4</div></header>
   <div className="heading"><p>Quand deux horizons se rencontrent.</p><div className="orizon-nav"><button aria-label="Orizon précédent" onClick={()=>{setOrizonIndex(i=>(i+ORIZONS.length-1)%ORIZONS.length);setEdit(null);}}>‹</button><h1>O•° {orizon.name}</h1><button aria-label="Orizon suivant" onClick={()=>{setOrizonIndex(i=>(i+1)%ORIZONS.length);setEdit(null);}}>›</button></div></div>
   <div className="stage" ref={stage}><div className="legend"><span><i style={{background:colors.a}}/>Pianiste</span><span><i style={{background:colors.b}}/>Horizon</span></div></div>
   <section className="controls">
