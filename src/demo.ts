@@ -3,7 +3,8 @@ export type Style=typeof STYLES[number];
 export type MidiEvent={at:number;data:number[]};
 export class VirtualPianist{
  private random:()=>number;private next=-1;private bar=0;private queue:MidiEvent[]=[];private root:number;private pattern:number[];
- constructor(private style:Style,seed=Date.now()){let s=seed>>>0;this.random=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);this.pattern=[[0,5,9,7],[0,9,5,7],[2,5,0,9],[0,4,9,5]][Math.floor(this.random()*4)];this.root=[0,2,5,7][Math.floor(this.random()*4)];}
+ private style:Style;
+ constructor(style:Style,seed=Date.now()){this.style=style;let s=seed>>>0;this.random=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);this.pattern=[[0,5,9,7],[0,9,5,7],[2,5,0,9],[0,4,9,5]][Math.floor(this.random()*4)];this.root=[0,2,5,7][Math.floor(this.random()*4)];}
  private note(at:number,n:number,v:number,len:number){n=Math.min(108,Math.max(21,Math.round(n)));v=Math.min(127,Math.max(1,Math.round(v)));this.queue.push({at,data:[144,n,v]},{at:at+len,data:[128,n,0]});}
  private compose(at:number){
   const section=Math.floor(this.bar/4)%4,step=this.bar%4,degree=this.pattern[step],root=this.root+degree,third=[2,4,9].includes(degree)?3:4,beat=(this.style==='Intime'?640:this.style==='Ondulant'?490:420)*(section===2?.86:section===3?1.18:1),v=this.style==='Intime'?55:this.style==='Ondulant'?66:73;
