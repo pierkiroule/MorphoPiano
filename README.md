@@ -3,7 +3,7 @@
 
 Une improvisation. Deux présences. Aucun chemin imposé.
 
-## V0.3 — Traversée des O•°
+## V0.4 — Matière sonore et visuelle
 - Cliquer sur « Écouter la rencontre » : un pianiste virtuel improvise, le moteur Interweaver construit une seconde ligne en temps réel.
 - Trois comportements du pianiste virtuel : Intime, Ondulant, Vagabond, avec variations de rythme, registres, motifs et accords.
 - Régler la présence du partenaire ou activer Solo pour comparer. Nouvelle improvisation = nouvelles graines.
@@ -14,7 +14,9 @@ Une improvisation. Deux présences. Aucun chemin imposé.
 - Carrousel de quatre panneaux (trois commandes visibles), flèches et balayage. Appui long ou Personnaliser pour échanger les emplacements. Tous les interrupteurs restent actifs hors de leur panneau.
 - Les commandes musicales agissent en temps réel ; réverbération, patine filtrée et texture harmonique sont spécifiques au partenaire. Cinq palettes bichromes.
 - Le laboratoire affiche les notes et le temps de jeu simultané.
-- Synthèse Web Audio procédurale légère : le son est une approximation de piano, pas un échantillonnage Yamaha. Aucun fichier audio tiers, aucun serveur, aucune voix.
+- Piano procédural à deux couches de vélocité : cordes légèrement désaccordées, harmoniques amorties, attaque de marteau, résonance et décroissance selon le registre. Échantillons générés localement et mis en cache, panoramique par note, réverbération stéréo. Ce n'est pas un enregistrement de piano acoustique ou du Yamaha.
+- Phrasés du pianiste virtuel enrichis (rubato, motifs et accents variables, respirations). Le partenaire relâche les notes trop proches ou dissonantes lors d'une nouvelle note du pianiste.
+- Les événements note-on produisent des impulsions spatiales indépendantes sur chaque horizon ; plus de filaments et de grains, membrane ondulée et transparence variable. Aucun changement de teinte automatique.
 
 ## Architecture
 React + Vite + TypeScript + Three.js. Le pianiste virtuel émet des messages MIDI note-on/note-off. Le moteur analyse le registre, les classes de hauteur, les notes tenues, la densité et les intervalles temporels ; il sélectionne des notes compatibles et alterne tressage, écho, dérive et retrait. Les réponses se superposent au jeu, sans tour imposé.
