@@ -98,15 +98,36 @@ const strandVertex=common+horizon+`
  }
 `;
 const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
+// Soft luminous annular surfaces, with a persistent main bubble.
 const membraneVertex=common+`
- attribute vec3 seed;varying float alpha;
+ attribute vec3 seed;
+ attribute float anchor;
+ uniform float halfHeight;
+ varying float edge;varying float strength;
  void main(){
-   float z=1.05+mod(seed.x-travel,44.);
+   float z=anchor>.5?9.5:2.5+mod(seed.x-travel,39.);
    float theta=seed.y*TAU;
-   float r=tube(z,theta)*(1.+seed.z);
-   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z);
+   float r=tube(z,theta);
+   float halfGlow=z*halfHeight*(anchor>.5?.072:.042);
+   float radius=max(.001,r+seed.z*halfGlow);
+   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*radius,-z);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   alpha=visibility(z)*(.025+.025*presence)*exp(-abs(seed.z)*88.);
+   edge=seed.z;
+   float fade=smoothstep(2.5,4.7,z)*(1.-smoothstep(27.,41.5,z));
+   strength=anchor>.5?(.68+.19*presence):fade*(.22+.22*presence)*(1.-.42*z/41.5);
+ }
+`;
+const membraneFragment=`
+ uniform vec3 ink;
+ varying float edge;varying float strength;
+ void main(){
+   float e=abs(edge);
+   float core=exp(-e*e*165.);
+   float shoulder=exp(-e*e*13.);
+   float halo=exp(-e*e*3.4)*(1.-smoothstep(.72,1.,e));
+   float a=strength*(.60*core+.28*shoulder+.15*halo);
+   gl_FragColor=vec4(ink,a);
+   #include <colorspace_fragment>
  }
 `;
 type Uniforms=Record<string,THREE.IUniform>;
@@ -142,16 +163,22 @@ export class Dance{
    }
    this.add(geometry(lines),material(strandVertex,flatFragment,uniforms),false);
   }
-  // Only the bubble has circular halos. Layer thin concentric rings
-  // with small radial offsets for a soft optical glow, without rotation.
+  // Actual triangle strips: a crisp circular core and feathered halo
+  // with constant screen-space thickness, including on mobile GPUs.
   this.membrane={...this.shared,ink:u(new THREE.Color())};
-  const rings=23,steps=144,haloOffsets=[-.032,-.016,0,.016,.032];
-  const ringData=new Float32Array(rings*steps*haloOffsets.length*6);let off=0;
-  for(let i=0;i<rings;i++)for(const r of haloOffsets)for(let j=0;j<steps;j++){
-   const z=i*44/rings;
-   ringData.set([z,j/steps,r,z,(j+1)/steps,r],off);off+=6;
+  const rings=15,steps=144;
+  const ringData=new Float32Array((rings+1)*steps*6*3);
+  const anchors=new Float32Array((rings+1)*steps*6);
+  let off=0,ai=0;
+  for(let i=0;i<=rings;i++)for(let j=0;j<steps;j++){
+   const z=i*39/rings,lo=j/steps,hi=(j+1)/steps;
+   ringData.set([z,lo,-1,z,lo,1,z,hi,1,z,lo,-1,z,hi,1,z,hi,-1],off);off+=18;
+   anchors.fill(i===rings?1:0,ai,ai+6);ai+=6;
   }
-  this.add(geometry(ringData),material(membraneVertex,flatFragment,this.membrane),false);
+  const ringsGeo=geometry(ringData);ringsGeo.setAttribute('anchor',new THREE.BufferAttribute(anchors,1));
+  const ringsMat=material(membraneVertex,membraneFragment,this.membrane);ringsMat.side=THREE.DoubleSide;
+  const bubble=new THREE.Mesh(ringsGeo,ringsMat);bubble.frustumCulled=false;bubble.renderOrder=-1;this.scene.add(bubble);
+  this.all.push({g:ringsGeo,m:ringsMat});
   this.palette(palette);
  }
  note(lane:0|1,n:number,v:number){const h=this.horizons[lane];const z=7+(n-21)/87*22;h.notes[h.cursor++%h.notes.length].set(z,v/127,n/127,this.age);}
