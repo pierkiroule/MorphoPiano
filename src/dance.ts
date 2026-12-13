@@ -12,50 +12,66 @@ const common=`
  const float TAU=6.28318530718;
  vec2 center(float z){
    float q=z+travel;
-   return vec2(.35*sin(q*.22)+.15*sin(q*.53),.24*sin(q*.29+.7))*aspectScale;
+   return vec2(.045*sin(clock*.12),.035*sin(clock*.10))*aspectScale;
  }
  float tube(float z,float theta){
    float q=z+travel;
-   return aperture*(1.+.085*sin(q*.65+theta*2.)+.045*cos(q*.39-theta*3.+character));
+   return aperture*(1.+.035*sin(q*.65)+.016*cos(theta*2.+character));
  }
  float visibility(float z){return smoothstep(.7,3.8,z)*(1.-smoothstep(29.,44.,z));}
 `;
+// The horizons are two open ribbons running left to right, NOT helices.
+// The tunnel alone advances along the camera axis. Local transverse motion
+// uses bounded waves, without rotating a cross-section or winding about z.
 const horizon=`
  uniform float lane;uniform float energy;uniform float density;uniform float pitch;
  uniform float memory;uniform float accent;uniform float phase;
+ uniform float halfWidth;uniform float halfHeight;
  uniform vec4 notes[6];
- float ripple(float z){float q=z+travel,energySum=0.;for(int i=0;i<6;i++){vec4 n=notes[i];float age=clock-n.w;float d=(q-n.x)*.78;energySum+=n.y*exp(-d*d)*exp(-max(0.,age)*.48);}return min(1.3,energySum);}
- vec3 horizonPoint(float z,float angle,float radius,float seed){
-   float q=z+travel;
-   float t=q*(.23+.055*character)+sin(q*.17+phase)*.9+.3*sin(q*.46-phase*.4);
-   float braid=pow(.5+.5*cos(q*.21+character),3.);
-   float theta=t+lane*(3.14159265-2.9*meet*braid)+sin(q*.29+lane*1.3+phase)*(.28+energy*.32);
-   float r=tube(z,theta)*(.57-.34*meet*braid);
-   float radial=r*(.84+.16*sin(q*.47+lane));
-   vec2 axis=vec2(cos(theta),sin(theta));
-   vec2 tangent=vec2(-axis.y,axis.x);
-   float envelope=.5+.5*sin(q*1.2-phase*2.);
-   float event=ripple(z);float spread=(.035+.065*density+.075*memory+.11*energy*envelope+.085*event)*aperture;
-   float twist=angle+q*(.42+.1*character)+phase*.6+.32*sin(q*.72+angle*2.);
-   vec2 local=axis*(radial+cos(twist)*spread*radius)+tangent*(sin(twist)*spread*radius*(1.+accent*.8));
-   local.y+=(pitch-.5)*aperture*.52*sin(q*.31+lane);local+=tangent*event*.19*aperture*sin(q*2.2+phase);
-   local+=vec2(sin(q*1.9+seed*19.),cos(q*1.7+seed*23.))*spread*.16*accent;
-   return vec3(center(z)+local,-z);
+ float ribbonFade(float s){return smoothstep(0.,2.8,s)*(1.-smoothstep(40.,44.,s));}
+ float ripple(float s){
+   float total=0.;
+   for(int i=0;i<6;i++){
+     vec4 n=notes[i];float age=max(0.,clock-n.w);
+     float d=(s-n.x-age*2.15)*.64;
+     total+=n.y*exp(-d*d)*exp(-age*.68);
+   }
+   return min(1.3,total);
+ }
+ vec3 horizonPoint(float s,float angle,float radius,float seed){
+   float u=s/44.;float x=2.*u-1.;float event=ripple(s);
+   float flow=phase*.62;
+   float envelope=sin(3.14159265*u);
+   float meeting=meet*pow(.5+.5*cos(s*.24+character),2.);
+   float separation=(lane-.5)*(.48-.35*meeting);
+   float wave=.16*sin(s*.17+flow+lane*1.6)+.08*sin(s*.38-flow*.45+character+lane*.8);
+   float bend=wave+separation+(pitch-.5)*.24*envelope;
+   bend+=event*.11*sin(s*.8-flow)*envelope;
+   float depth=12.+1.45*sin(s*.135+flow*.4+lane*2.)+.5*sin(s*.31+lane);
+   float spread=(.023+.040*density+.028*memory+.047*energy+.05*event)*(.42+.58*envelope);
+   // Stable offsets for individual fibres; no axial twist.
+   float offsetY=cos(angle)*radius*spread;
+   float offsetZ=sin(angle)*radius*(.21+.65*density+.40*event);
+   offsetY+=sin(s*.59+seed*19.+flow)*spread*.17*accent;
+   depth+=offsetZ;
+   float yy=(bend+offsetY)*halfHeight*depth;
+   float xx=x*halfWidth*depth*1.12;
+   return vec3(xx,yy,-depth);
  }
 `;
 const pointVertex=`attribute vec3 seed;`+common+horizon+`
  uniform float pixelRatio;varying float alpha;varying float form;varying float spin;
  void main(){
-   float z=1.2+mod(seed.x*43.-travel,43.);
+   float z=mod(seed.x*44.+phase*.8,44.);
    vec3 p=horizonPoint(z,seed.y*TAU,sqrt(seed.z),seed.z);
    vec4 mv=modelViewMatrix*vec4(p,1.);
    gl_Position=projectionMatrix*mv;
    float weight=.28+seed.z*.72;float event=ripple(z);
    float densityGate=smoothstep(seed.y-.12,seed.y+.10,.35+.63*density+.24*memory);
    float partner=lane<.5?1.:presence;
-   alpha=visibility(z)*densityGate*partner*(.24+.32*energy+.16*memory+.36*event)*weight;
-   gl_PointSize=clamp(pixelRatio*(2.0+2.6*accent+1.5*memory+1.8*event)*weight*8./z,1.,13.*pixelRatio);
-   form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=seed.y*TAU+phase*.35;
+   alpha=ribbonFade(z)*densityGate*partner*(.24+.32*energy+.16*memory+.36*event)*weight;
+   gl_PointSize=clamp(pixelRatio*(2.0+2.6*accent+1.5*memory+1.8*event)*weight*1.15,1.,13.*pixelRatio);
+   form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=seed.y*TAU;
  }
 `;
 const pointFragment=`
@@ -78,7 +94,7 @@ const strandVertex=common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,seed.z,seed.y);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float partner=lane<.5?1.:presence;
-   alpha=visibility(z)*partner*(.018+.043*energy+.026*memory+.045*ripple(z))*(.48+.52*pow(.5+.5*sin(z*.8+travel),2.));
+   alpha=ribbonFade(z)*partner*(.022+.048*energy+.026*memory+.045*ripple(z))*(.48+.52*pow(.5+.5*sin(z*.8+travel),2.));
  }
 `;
 const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
@@ -87,11 +103,11 @@ const membraneVertex=common+`
  void main(){
    float z=1.05+mod(seed.x-travel,44.);
    float theta=seed.y*TAU;
-   float wave=.105*sin(theta*3.+z*.51+clock*.18)+.075*cos(theta*5.-z*.4)+.04*sin(theta*9.+z*.23);
+   float wave=.025*sin(theta*3.+clock*.18)+.015*cos(theta*5.-clock*.1);
    float r=tube(z,theta)*(1.+wave);
-   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z+.23*sin(theta*2.+z*.24)+.17*sin(theta*3.-z*.52));
+   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z+.065*sin(theta*2.+clock*.14));
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   float lace=pow(.5+.5*sin(theta*2.+z*.22),2.);
+   float lace=.7+.3*cos(theta*2.);
    alpha=visibility(z)*(.018+.035*presence+.026*meet)*(.18+.82*lace)*(.4+.6*seed.z);
  }
 `;
@@ -121,7 +137,7 @@ export class Dance{
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(54,1,.1,80);
  reduced=false;private lastTime=0;private advance=0;private age=0;private opening=.7;private character=0;private targetCharacter=0;
  private all:{g:THREE.BufferGeometry;m:THREE.ShaderMaterial}[]=[];
- private shared:Uniforms={travel:u(0),clock:u(0),aperture:u(2.6),presence:u(.8),meet:u(0),character:u(0),aspectScale:u(1),pixelRatio:u(1)};
+ private shared:Uniforms={travel:u(0),clock:u(0),aperture:u(2.6),presence:u(.8),meet:u(0),character:u(0),aspectScale:u(1),pixelRatio:u(1),halfWidth:u(.5),halfHeight:u(.5)};
  private horizons:Horizon[]=[];private membrane:Uniforms;private haze:Uniforms;
  constructor(host:HTMLElement,palette:number){
   this.renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});this.renderer.setClearColor(0x080a10);host.appendChild(this.renderer.domElement);
@@ -136,7 +152,7 @@ export class Dance{
    this.add(geometry(seeds),material(pointVertex,pointFragment,uniforms),true);
    const threads=mobile?30:48,segments=190,lines=new Float32Array(threads*segments*6);let j=0;
    for(let i=0;i<threads;i++)for(let n=0;n<segments;n++){
-    const a=1.2+43*n/segments,b=1.2+43*(n+1)/segments,theta=i/threads,r=.25+.75*((i*.618034)%1);
+    const a=44*n/segments,b=44*(n+1)/segments,theta=i/threads,r=.25+.75*((i*.618034)%1);
     lines.set([a,theta,r,b,theta,r],j);j+=6;
    }
    this.add(geometry(lines),material(strandVertex,flatFragment,uniforms),false);
@@ -154,7 +170,7 @@ export class Dance{
   this.add(geometry(haze),material(dustVertex,dustFragment,this.haze),true);
   this.palette(palette);
  }
- note(lane:0|1,n:number,v:number){const h=this.horizons[lane];const z=6.2+(1-(n-21)/87)*10.5;h.notes[h.cursor++%h.notes.length].set(this.advance+z,v/127,n/127,this.age);}
+ note(lane:0|1,n:number,v:number){const h=this.horizons[lane];const z=7+(n-21)/87*22;h.notes[h.cursor++%h.notes.length].set(z,v/127,n/127,this.age);}
  resetNotes(){for(const h of this.horizons){h.memory=0;h.accent=0;for(const n of h.notes)n.set(0,0,0,-100);}}
  private add(g:THREE.BufferGeometry,m:THREE.ShaderMaterial,points:boolean){
   const obj=points?new THREE.Points(g,m):new THREE.LineSegments(g,m);obj.frustumCulled=false;this.scene.add(obj);this.all.push({g,m});
@@ -164,7 +180,7 @@ export class Dance{
   // Membrane and air borrow the selected fixed tones, never cycle in hue.
   this.membrane.ink.value.copy(a);this.haze.ink.value.copy(b);
  }
- resize(w:number,h:number){const ratio=Math.min(devicePixelRatio,1.5);this.renderer.setPixelRatio(ratio);this.renderer.setSize(Math.max(1,w),Math.max(1,h));this.camera.aspect=Math.max(.2,w/Math.max(1,h));this.camera.fov=this.camera.aspect<1?62:54;this.camera.updateProjectionMatrix();this.shared.pixelRatio.value=ratio;this.shared.aspectScale.value=Math.min(1,this.camera.aspect);}
+ resize(w:number,h:number){const ratio=Math.min(devicePixelRatio,1.5);this.renderer.setPixelRatio(ratio);this.renderer.setSize(Math.max(1,w),Math.max(1,h));this.camera.aspect=Math.max(.2,w/Math.max(1,h));this.camera.fov=this.camera.aspect<1?62:54;this.camera.updateProjectionMatrix();this.shared.pixelRatio.value=ratio;this.shared.aspectScale.value=Math.min(1,this.camera.aspect);const half=Math.tan(this.camera.fov*Math.PI/360);this.shared.halfHeight.value=half;this.shared.halfWidth.value=half*this.camera.aspect;}
  draw(time:number,a:Pulse,b:Pulse,presence=.65,profile=0){
   const dt=this.lastTime?Math.max(0,Math.min(.075,time-this.lastTime)):.016;this.lastTime=time;
   const smooth=1-Math.exp(-dt*5);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
@@ -181,8 +197,7 @@ export class Dance{
    v.energy.value=p.energy;v.density.value=p.density;v.pitch.value=p.pitch;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
   }
   // Slow camera drift, not a spin; the vanishing point remains visible.
-  this.camera.position.x=this.reduced?0:.10*Math.sin(this.age*.27);
-  this.camera.position.y=this.reduced?0:.07*Math.sin(this.age*.21);
+  this.camera.position.set(0,0,0);
   this.camera.lookAt(0,0,-12);
   this.renderer.render(this.scene,this.camera);
  }
