@@ -24,11 +24,11 @@ function App(){
  controls.current={presence,solo,orizon,flags:config.flags};
  useEffect(()=>{const el=stage.current!;let d:Dance;try{d=new Dance(el,0);}catch{setStatus('WebGL indisponible : la démo sonore reste accessible.');return;}dance.current=d;d.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const resize=()=>d.resize(el.clientWidth||1,el.clientHeight||1),ro=new ResizeObserver(resize);ro.observe(el);resize();let raf=0,last=performance.now();
-  const draw=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;for(const p of pulses.current){p.energy*=Math.exp(-dt*2);p.density*=Math.exp(-dt*1.1);}d.draw(now/1000,pulses.current[0],pulses.current[1],controls.current.solo?0:controls.current.presence,ORIZONS.findIndex(o=>o.id===controls.current.orizon.id));raf=requestAnimationFrame(draw);};
+  const draw=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;for(const p of pulses.current){p.energy*=Math.exp(-dt*1.25);p.density*=Math.exp(-dt*.75);}d.draw(now/1000,pulses.current[0],pulses.current[1],controls.current.solo?0:controls.current.presence,ORIZONS.findIndex(o=>o.id===controls.current.orizon.id));raf=requestAnimationFrame(draw);};
   raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);ro.disconnect();d.dispose();dance.current=null;};
  },[]);
  useEffect(()=>dance.current?.palette(palette),[palette]);
- function flash(lane:0|1,n:number,v:number){const p=pulses.current[lane];p.energy=Math.min(1,p.energy+.20+v/180);p.pitch=p.pitch*.7+(n-21)/87*.3;p.density=Math.min(1,p.density+.15);dance.current?.note(lane,n,v);}
+ function flash(lane:0|1,n:number,v:number){const p=pulses.current[lane];p.energy+=(1-p.energy)*(.075+.17*v/127);p.pitch=p.pitch*.88+(n-21)/87*.12;p.density+=(1-p.density)*.095;dance.current?.note(lane,n,v);}
  function stop(){generation.current++;pulses.current=[calm(),calm()];dance.current?.resetNotes();const r=runtime.current;runtime.current=null;if(r){clearInterval(r.timer);r.replyTimers.forEach(t=>clearTimeout(t));void r.sound.close();}if(pending.current){void pending.current.close();pending.current=null;}setLoading(false);setPlaying(false);}
  async function begin(nextStyle=style){
   stop();const g=++generation.current;setLoading(true);setStatus('');setStats({time:0,a:0,b:0,overlap:0,mode:'écoute'});const sound=new PianoSound();pending.current=sound;
@@ -54,7 +54,7 @@ function App(){
  const colors=PALETTES[palette];
  useEffect(()=>{runtime.current?.sound.configure(config.flags);},[config.flags,playing]);
  return <main>
-  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.4.1</div></header>
+  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.4.2</div></header>
   <div className="heading"><p>Quand deux horizons se rencontrent.</p><div className="orizon-nav"><button aria-label="Orizon précédent" onClick={()=>{setOrizonIndex(i=>(i+ORIZONS.length-1)%ORIZONS.length);setEdit(null);}}>‹</button><h1>O•° {orizon.name}</h1><button aria-label="Orizon suivant" onClick={()=>{setOrizonIndex(i=>(i+1)%ORIZONS.length);setEdit(null);}}>›</button></div></div>
   <div className="stage" ref={stage}><div className="legend"><span><i style={{background:colors.a}}/>Pianiste</span><span><i style={{background:colors.b}}/>Horizon</span></div></div>
   <section className="controls">
