@@ -1,3 +1,4 @@
+import {effectiveSettings,type YamahaSettings,type PianoVoice} from './yamaha.ts';
 import {pianoWave,SAMPLE_RATE} from './pianoVoice.ts';
 export const STYLES=['Intime','Ondulant','Vagabond'] as const;
 export type Style=typeof STYLES[number];
@@ -34,13 +35,20 @@ export class VirtualPianist{
 // AudioBuffer sources replace clusters of oscillators; their envelopes retain
 // long string resonance and a natural key-release.
 export class PianoSound{
- private partnerWet:GainNode|null=null;private partnerFilter:BiquadFilterNode|null=null;private texture=false;
+ private partnerWet:GainNode|null=null;private partnerFilter:BiquadFilterNode|null=null;private texture=false;private partnerVoice:PianoVoice='bosendorfer';private partnerPan=.22;private chorusSend:GainNode|null=null;private chorusOsc:OscillatorNode|null=null;
  private analyser:AnalyserNode|null=null;private levelBuffer=new Float32Array(1024);
  outputLevel(){if(!this.analyser||this.context?.state!=='running')return 0;this.analyser.getFloatTimeDomainData(this.levelBuffer);let sum=0;for(const x of this.levelBuffer)sum+=x*x;return Math.min(1,Math.sqrt(sum/this.levelBuffer.length)*9);}
  private cache=new Map<string,AudioBuffer>();private panBus:GainNode[]=[];private voiceSerial=0;
  context:AudioContext|null=null;bus:GainNode|null=null;
  voices=new Map<string,{source:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode;id:number}>();
- configure(flags:{reverb:boolean;patine:boolean;texture:boolean}){const c=this.context;if(!c)return;const t=c.currentTime;this.partnerWet?.gain.setTargetAtTime(flags.reverb?.65:.04,t,.18);this.partnerFilter?.frequency.setTargetAtTime(flags.patine?2300:15000,t,.13);this.texture=flags.texture;}
+ configure(flags:{reverb:boolean;patine:boolean;texture:boolean},settings:YamahaSettings,presence=1){
+  const c=this.context;if(!c)return;const t=c.currentTime,y=effectiveSettings(settings,flags,presence);
+  this.partnerVoice=y.voice;this.partnerPan=(y.pan-64)/63*.9;
+  this.panBus[1]?.gain.setTargetAtTime(y.volume/100*y.expression/127,t,.13);
+  this.partnerWet?.gain.setTargetAtTime(y.reverb/127*1.1,t,.18);
+  this.partnerFilter?.frequency.setTargetAtTime(Math.min(18000,Math.max(650,5200*2**((y.brightness-64)/24))),t,.13);
+  this.chorusSend?.gain.setTargetAtTime(y.chorus/127*.55,t,.15);this.texture=y.chorus>0;
+ }
  async start(){
   if(this.context){await this.context.resume();return;}const c=new AudioContext({latencyHint:'interactive'});this.context=c;await c.resume();
   const master=c.createGain();master.gain.value=.78;this.bus=master;
@@ -57,20 +65,21 @@ export class PianoSound{
   const wet=c.createGain();wet.gain.value=.48;const dark=c.createBiquadFilter();dark.type='lowpass';dark.frequency.value=4600;reverb.connect(dark).connect(wet).connect(master);
   for(let lane=0;lane<2;lane++){const bus=c.createGain();bus.gain.value=lane===0?1:.92;this.panBus.push(bus);
    if(lane===0){bus.connect(master);const send=c.createGain();send.gain.value=.35;bus.connect(send).connect(reverb);}
-   else{const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=15000;filter.Q.value=.45;bus.connect(filter);filter.connect(master);this.partnerFilter=filter;const send=c.createGain();send.gain.value=.35;filter.connect(send).connect(reverb);this.partnerWet=send;}}
+   else{const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=15000;filter.Q.value=.45;bus.connect(filter);filter.connect(master);this.partnerFilter=filter;const send=c.createGain();send.gain.value=.35;filter.connect(send).connect(reverb);this.partnerWet=send;
+    const delay=c.createDelay(.06);delay.delayTime.value=.018;const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=.65;depth.gain.value=.0035;lfo.connect(depth).connect(delay.delayTime);lfo.start();this.chorusOsc=lfo;const chorus=c.createGain();chorus.gain.value=0;filter.connect(delay).connect(chorus).connect(master);this.chorusSend=chorus;}}
   // Prewarm likely registers at soft velocity; the rest are generated lazily.
   for(let n=36;n<=84;n+=6)this.buffer(n,52);
  }
- private buffer(n:number,v:number){
-  const c=this.context!;const anchor=Math.round(n/3)*3,layer=v<65?52:92,key=anchor+':'+layer;
+ private buffer(n:number,v:number,voice:PianoVoice='cfx'){
+  const c=this.context!;const anchor=Math.round(n/3)*3,layer=v<65?52:92,key=voice+':'+anchor+':'+layer;
   const existing=this.cache.get(key);if(existing)return existing;
-  const data=pianoWave(anchor,layer);const b=c.createBuffer(1,data.length,SAMPLE_RATE);b.getChannelData(0).set(data);this.cache.set(key,b);
+  const data=pianoWave(anchor,layer,undefined,voice);const b=c.createBuffer(1,data.length,SAMPLE_RATE);b.getChannelData(0).set(data);this.cache.set(key,b);
   if(this.cache.size>64)this.cache.delete(this.cache.keys().next().value!);return b;
  }
  on(lane:number,n:number,v:number){const c=this.context,out=this.panBus[lane];if(!c||!out)return;this.off(lane,n);
-  const b=this.buffer(n,v),t=c.currentTime,source=c.createBufferSource(),g=c.createGain(),pan=c.createStereoPanner(),id=++this.voiceSerial;
+  const b=this.buffer(n,v,lane===1?this.partnerVoice:'cfx'),t=c.currentTime,source=c.createBufferSource(),g=c.createGain(),pan=c.createStereoPanner(),id=++this.voiceSerial;
   source.buffer=b;source.playbackRate.value=2**((n-Math.round(n/3)*3)/12);source.detune.value=(lane===1&&this.texture?1.9:0)+(Math.random()-.5)*.8;
-  pan.pan.value=Math.max(-.8,Math.min(.8,(lane===0?-.23:.28)+(n-60)*.008));
+  pan.pan.value=Math.max(-.8,Math.min(.8,(lane===0?-.23:this.partnerPan)+(n-60)*.008));
   const amp=.30*(v/127)**1.35;g.gain.setValueAtTime(amp,t);source.connect(g).connect(pan).connect(out);
   const key=lane+':'+n;this.voices.set(key,{source,gain:g,pan,id});
   source.onended=()=>{if(this.voices.get(key)?.id===id)this.voices.delete(key);source.disconnect();g.disconnect();pan.disconnect();};
@@ -79,5 +88,5 @@ export class PianoSound{
  }
  off(lane:number,n:number){const key=lane+':'+n,a=this.voices.get(key),c=this.context;if(!a||!c)return;this.voices.delete(key);const t=c.currentTime;try{a.gain.gain.cancelAndHoldAtTime(t);}catch{a.gain.gain.cancelScheduledValues(t);}a.gain.gain.setTargetAtTime(.0001,t,.15+Math.max(0,65-n)*.0025);try{a.source.stop(t+1.05);}catch{}}
  stop(){for(const key of [...this.voices.keys()]){const [l,n]=key.split(':').map(Number);this.off(l,n);}}
- async close(){this.stop();const c=this.context;this.context=null;this.panBus=[];this.bus=null;this.analyser=null;this.partnerFilter=null;this.partnerWet=null;this.cache.clear();if(c)await c.close().catch(()=>{});}
+ async close(){this.stop();const c=this.context;this.context=null;try{this.chorusOsc?.stop();}catch{}this.chorusOsc=null;this.chorusSend=null;this.panBus=[];this.bus=null;this.analyser=null;this.partnerFilter=null;this.partnerWet=null;this.cache.clear();if(c)await c.close().catch(()=>{});}
 }
