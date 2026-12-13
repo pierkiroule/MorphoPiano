@@ -110,18 +110,19 @@ const membraneVertex=common+`
  attribute vec3 seed;
  attribute float anchor;
  uniform float halfHeight;
+ uniform float globalLevel;
  varying float edge;varying float strength;
  void main(){
    float z=anchor>.5?9.5:2.5+mod(seed.x-travel,39.);
    float theta=seed.y*TAU;
-   float r=tube(z,theta);
-   float halfGlow=z*halfHeight*(anchor>.5?.072:.042);
+   float r=tube(z,theta)*(1.+.035*globalLevel);
+   float halfGlow=z*halfHeight*(anchor>.5?.052:.033);
    float radius=max(.001,r+seed.z*halfGlow);
    vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*radius,-z);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    edge=seed.z;
    float fade=smoothstep(2.5,4.7,z)*(1.-smoothstep(27.,41.5,z));
-   strength=anchor>.5?(.68+.19*presence):fade*(.22+.22*presence)*(1.-.42*z/41.5);
+   strength=(anchor>.5?(.39+.10*presence):fade*(.105+.115*presence)*(1.-.42*z/41.5))*(1.+.17*globalLevel);
  }
 `;
 const membraneFragment=`
@@ -150,7 +151,7 @@ export class Dance{
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(54,1,.1,80);
  reduced=false;private lastTime=0;private advance=0;private age=0;private opening=.7;private character=0;private targetCharacter=0;
  private all:{g:THREE.BufferGeometry;m:THREE.ShaderMaterial}[]=[];
- private shared:Uniforms={travel:u(0),clock:u(0),aperture:u(2.6),presence:u(.8),meet:u(0),character:u(0),aspectScale:u(1),pixelRatio:u(1),halfWidth:u(.5),halfHeight:u(.5)};
+ private shared:Uniforms={travel:u(0),clock:u(0),aperture:u(2.6),presence:u(.8),meet:u(0),character:u(0),aspectScale:u(1),pixelRatio:u(1),halfWidth:u(.5),halfHeight:u(.5),globalLevel:u(0)};
  private horizons:Horizon[]=[];private membrane:Uniforms;
  constructor(host:HTMLElement,palette:number){
   this.renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});this.renderer.setClearColor(0x080a10);host.appendChild(this.renderer.domElement);
@@ -199,13 +200,14 @@ export class Dance{
   this.membrane.ink.value.copy(a);
  }
  resize(w:number,h:number){const ratio=Math.min(devicePixelRatio,1.5);this.renderer.setPixelRatio(ratio);this.renderer.setSize(Math.max(1,w),Math.max(1,h));this.camera.aspect=Math.max(.2,w/Math.max(1,h));this.camera.fov=this.camera.aspect<1?62:54;this.camera.updateProjectionMatrix();this.shared.pixelRatio.value=ratio;this.shared.aspectScale.value=Math.min(1,this.camera.aspect);const half=Math.tan(this.camera.fov*Math.PI/360);this.shared.halfHeight.value=half;this.shared.halfWidth.value=half*this.camera.aspect;}
- draw(time:number,a:Pulse,b:Pulse,presence=.65,profile=0){
+ draw(time:number,a:Pulse,b:Pulse,presence=.65,profile=0,outputLevel=0){
   const dt=this.lastTime?Math.max(0,Math.min(.075,time-this.lastTime)):.016;this.lastTime=time;
   const smooth=1-Math.exp(-dt*3.6);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
   this.targetCharacter=profile*.85;this.character+=(this.targetCharacter-this.character)*(1-Math.exp(-dt*1.3));
   const meet=Math.min(this.horizons[0].memory,this.horizons[1].memory)*this.opening;
   this.age+=dt;if(!this.reduced){this.advance+=dt*.48;}
   this.shared.travel.value=this.advance;this.shared.clock.value=this.age;
+  const level=this.shared.globalLevel;const target=Math.max(0,Math.min(1,outputLevel));level.value+=(target-level.value)*(1-Math.exp(-dt*(target>level.value?2.6:1.15)));
   this.shared.aperture.value=.9+this.opening*3.15;this.shared.presence.value=this.opening;this.shared.meet.value=meet;this.shared.character.value=this.character;
   for(let k=0;k<2;k++){
    const p=k?b:a,h=this.horizons[k],v=h.uniforms;
