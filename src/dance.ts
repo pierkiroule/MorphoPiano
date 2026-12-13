@@ -33,8 +33,8 @@ const horizon=`
    float total=0.;
    for(int i=0;i<6;i++){
      vec4 n=notes[i];float age=max(0.,clock-n.w);
-     float d=(s-n.x-age*1.1)*.32;
-     total+=n.y*exp(-d*d)*smoothstep(0.,.65,age)*exp(-age*.45);
+     float d=(s-n.x-age*1.8)*.36;
+     total+=n.y*exp(-d*d)*smoothstep(0.,.36,age)*exp(-age*.60);
    }
    return 1.-exp(-total*.7);
  }
@@ -43,16 +43,16 @@ const horizon=`
    float flow=phase*.62;
    float envelope=sin(3.14159265*u);
    float meeting=meet*pow(.5+.5*cos(s*.24+character),2.);
-   float separation=(lane-.5)*(.115-.065*meeting);
-   float wave=.039*sin(s*.105+flow+lane*1.6)+.017*sin(s*.23-flow*.45+character+lane*.8);
-   float bend=wave+separation+(pitch-.5)*.038*envelope;
-   bend+=event*.017*sin(s*.22-flow)*envelope;
+   float separation=(lane-.5)*(.105-.075*meeting);
+   float wave=(.045+.043*energy)*sin(s*.13+flow+lane*1.6)+(.018+.021*memory)*sin(s*.26-flow*.72+character+lane*.8);
+   float bend=wave+separation+(pitch-.5)*.055*envelope;
+   bend+=event*.037*sin(s*.35-flow)*envelope;
    float depth=12.+.8*sin(s*.105+flow*.4+lane*2.)+.22*sin(s*.21+lane);
-   float spread=(.012+.014*density+.012*memory+.012*energy+.014*event)*(.66+.34*envelope);
+   float spread=(.007+.009*density+.007*memory+.008*energy+.009*event)*(.62+.38*envelope);
    // Stable offsets for individual fibres; no axial twist.
    float offsetY=cos(angle)*radius*spread;
    float offsetZ=sin(angle)*radius*(.16+.27*density+.16*event);
-   offsetY+=sin(s*.59+seed*19.+flow)*spread*.17*accent;
+   offsetY+=sin(s*.59+seed*19.+flow*1.7)*spread*(.12+.32*accent);
    depth+=offsetZ;
    float yy=(bend+offsetY)*halfHeight*depth;
    float xx=x*halfWidth*depth*1.12;
@@ -62,15 +62,15 @@ const horizon=`
 const pointVertex=`attribute vec3 seed;`+common+horizon+`
  uniform float pixelRatio;varying float alpha;varying float form;varying float spin;
  void main(){
-   float z=mod(seed.x*44.+phase*.22,44.);
+   float z=mod(seed.x*44.+phase*(.46+.16*seed.z),44.);
    vec3 p=horizonPoint(z,seed.y*TAU,sqrt(seed.z),seed.z);
    vec4 mv=modelViewMatrix*vec4(p,1.);
    gl_Position=projectionMatrix*mv;
    float weight=.28+seed.z*.72;float event=ripple(z);
    float densityGate=smoothstep(seed.y-.12,seed.y+.10,.66+.22*density+.10*memory);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*densityGate*partner*(.30+.11*energy+.08*memory+.08*event)*weight;
-   gl_PointSize=clamp(pixelRatio*(1.9+.45*accent+.35*memory+.35*event)*weight*1.15,1.,4.*pixelRatio);
+   alpha=ribbonFade(z)*densityGate*partner*(.25+.14*energy+.10*memory+.13*event)*weight;
+   gl_PointSize=clamp(pixelRatio*(1.7+.55*accent+.30*memory+.45*event)*weight*1.15,1.,4.*pixelRatio);
    form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=0.;
  }
 `;
@@ -94,7 +94,7 @@ const strandVertex=common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,seed.z,seed.y);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*partner*(.023+.016*energy+.012*memory+.012*ripple(z))*(.78+.22*sin(z*.18-phase*.3));
+   alpha=ribbonFade(z)*partner*(.020+.016*energy+.010*memory+.019*ripple(z))*(.70+.30*sin(z*.25-phase*.65));
  }
 `;
 const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
@@ -204,8 +204,8 @@ export class Dance{
    const p=k?b:a,h=this.horizons[k],v=h.uniforms;
    h.memory+=(p.energy-h.memory)*(1-Math.exp(-dt*(p.energy>h.memory?1.25:.65)));
    h.accent+=(Math.min(1,p.energy*.65+p.density*.35)-h.accent)*(1-Math.exp(-dt*1.1));
-   if(!this.reduced)h.phase+=dt*(.12+h.memory*.15);
-   const ease=1-Math.exp(-dt*1.5);v.energy.value+=(p.energy-v.energy.value)*ease;v.density.value+=(p.density-v.density.value)*ease;v.pitch.value+=(p.pitch-v.pitch.value)*ease;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
+   if(!this.reduced)h.phase+=dt*(.32+h.memory*.58);
+   const ease=1-Math.exp(-dt*2.0);v.energy.value+=(p.energy-v.energy.value)*ease;v.density.value+=(p.density-v.density.value)*ease;v.pitch.value+=(p.pitch-v.pitch.value)*ease;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
   }
   // Slow camera drift, not a spin; the vanishing point remains visible.
   this.camera.position.set(0,0,0);
