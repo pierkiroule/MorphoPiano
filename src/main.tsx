@@ -54,7 +54,7 @@ function App(){
  const colors=PALETTES[palette];
  useEffect(()=>{runtime.current?.sound.configure(config.flags);},[config.flags,playing]);
  return <main>
-  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.4.3</div></header>
+  <header><div className="brand">Pianorizon<span>•°</span></div><div className="badge">DEMO · V0.4.4</div></header>
   <div className="heading"><p>Quand deux horizons se rencontrent.</p><div className="orizon-nav"><button aria-label="Orizon précédent" onClick={()=>{setOrizonIndex(i=>(i+ORIZONS.length-1)%ORIZONS.length);setEdit(null);}}>‹</button><h1>O•° {orizon.name}</h1><button aria-label="Orizon suivant" onClick={()=>{setOrizonIndex(i=>(i+1)%ORIZONS.length);setEdit(null);}}>›</button></div></div>
   <div className="stage" ref={stage}><div className="legend"><span><i style={{background:colors.a}}/>Pianiste</span><span><i style={{background:colors.b}}/>Horizon</span></div></div>
   <section className="controls">
