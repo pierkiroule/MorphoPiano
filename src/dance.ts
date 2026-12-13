@@ -27,16 +27,16 @@ const horizon=`
  uniform float lane;uniform float energy;uniform float density;uniform float pitch;
  uniform float memory;uniform float accent;uniform float phase;
  uniform float halfWidth;uniform float halfHeight;
- uniform vec4 notes[6];
+ uniform vec4 notes[10];
  float ribbonFade(float s){return smoothstep(0.,2.8,s)*(1.-smoothstep(40.,44.,s));}
  float ripple(float s){
    float total=0.;
-   for(int i=0;i<6;i++){
+   for(int i=0;i<10;i++){
      vec4 n=notes[i];float age=max(0.,clock-n.w);
-     float d=(s-n.x-age*1.8)*.36;
-     total+=n.y*exp(-d*d)*smoothstep(0.,.36,age)*exp(-age*.60);
+     float d=(s-n.x-age*3.0)*.29;
+     total+=n.y*exp(-d*d)*smoothstep(0.,.12,age)*exp(-age*.76);
    }
-   return 1.-exp(-total*.7);
+   return 1.-exp(-total*1.9);
  }
  vec3 horizonPoint(float s,float angle,float radius,float seed){
    float u=s/44.;float x=2.*u-1.;float event=ripple(s);
@@ -44,21 +44,21 @@ const horizon=`
    float envelope=sin(3.14159265*u);
    float meeting=meet*pow(.5+.5*cos(s*.24+character),2.);
    float separation=(lane-.5)*(.105-.075*meeting);
-   float wave=(.045+.043*energy)*sin(s*.13+flow+lane*1.6)+(.018+.021*memory)*sin(s*.26-flow*.72+character+lane*.8);
+   float wave=(.035+.095*energy)*sin(s*.13+flow+lane*1.6)+(.012+.048*memory)*sin(s*.26-flow*.72+character+lane*.8);
    float bend=wave+separation+(pitch-.5)*.055*envelope;
-   bend+=event*.037*sin(s*.35-flow)*envelope;
+   bend+=event*.080*sin(s*.35-flow)*envelope;
    float depth=12.+.8*sin(s*.105+flow*.4+lane*2.)+.22*sin(s*.21+lane);
    // Open, folded silk sails: narrow at the ends, selectively unfurling
    // along the horizontal axis. Each fibre has a stable place in the cloth.
    float fibre=cos(angle)*radius;
    float fold=sin(angle)*radius;
-   float billow=.5+.5*sin(s*.19-flow*.92+lane*1.8);
+   float billow=.5+.5*sin(s*.19-flow*.92+lane*1.8+event*.85);
    float scallop=.5+.5*cos(s*.11+flow*.47+character);
    float fan=pow(max(0.,envelope),1.25)*(.28+.72*billow);
-   float spread=.006+fan*(.055+.045*scallop+.032*memory+.022*energy+.022*event);
-   float drape=sin(s*.28-flow*.68+fibre*1.9+lane)*(.35+.65*billow);
+   float spread=.006+fan*(.035+.035*scallop+.035*memory+.090*energy+.095*event+.030*density);
+   float drape=sin(s*.28-flow*.68+fibre*1.9+lane+event*1.1)*(.35+.65*billow);
    float offsetY=spread*(fibre+.34*fold*drape+.16*fibre*fibre*sin(s*.34+flow*.8));
-   float offsetZ=fold*(.32+.54*fan+.28*memory)+fibre*.23*sin(s*.21-flow*.5);
+   float offsetZ=fold*(.25+.55*fan+.48*memory+.6*event)+fibre*.23*sin(s*.21-flow*.5);
    offsetY+=sin(s*.51+seed*7.+flow)*spread*.07*accent;
    depth+=offsetZ;
    float yy=(bend+offsetY)*halfHeight*depth;
@@ -74,10 +74,10 @@ const pointVertex=`attribute vec3 seed;`+common+horizon+`
    vec4 mv=modelViewMatrix*vec4(p,1.);
    gl_Position=projectionMatrix*mv;
    float weight=.28+seed.z*.72;float event=ripple(z);
-   float densityGate=smoothstep(seed.y-.12,seed.y+.10,.66+.22*density+.10*memory);
+   float densityGate=smoothstep(seed.y-.12,seed.y+.10,.48+.36*density+.13*memory);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*densityGate*partner*(.18+.11*energy+.09*memory+.10*event)*weight;
-   gl_PointSize=clamp(pixelRatio*(1.7+.55*accent+.30*memory+.45*event)*weight*1.15,1.,4.*pixelRatio);
+   alpha=ribbonFade(z)*densityGate*partner*(.16+.17*energy+.10*memory+.19*event)*weight;
+   gl_PointSize=clamp(pixelRatio*(1.7+.65*accent+.30*memory+.65*event)*weight*1.15,1.,4.*pixelRatio);
    form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=0.;
  }
 `;
@@ -101,7 +101,7 @@ const strandVertex=common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,seed.z,seed.y);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*partner*(.020+.012*energy+.009*memory+.014*ripple(z))*(.60+.40*sin(z*.25-phase*.65+seed.y*3.));
+   alpha=ribbonFade(z)*partner*(.017+.022*energy+.010*memory+.025*ripple(z))*(.60+.40*sin(z*.25-phase*.65+seed.y*3.));
  }
 `;
 const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
@@ -157,7 +157,7 @@ export class Dance{
   this.camera.position.set(0,0,0);this.camera.lookAt(0,0,-1);
   const mobile=innerWidth<700, count=mobile?10500:22000;
   for(let k=0;k<2;k++){
-   const notes=Array.from({length:6},()=>new THREE.Vector4(0,0,0,-100));
+   const notes=Array.from({length:10},()=>new THREE.Vector4(0,0,0,-100));
    const uniforms={...this.shared,lane:u(k),energy:u(0),density:u(0),pitch:u(.5),memory:u(0),accent:u(0),phase:u(k*.8),notes:u(notes),ink:u(new THREE.Color())};
    this.horizons.push({uniforms,memory:0,phase:k*.8,accent:0,notes,cursor:0});
    const seeds=new Float32Array(count*3);
@@ -211,8 +211,8 @@ export class Dance{
    const p=k?b:a,h=this.horizons[k],v=h.uniforms;
    h.memory+=(p.energy-h.memory)*(1-Math.exp(-dt*(p.energy>h.memory?1.25:.65)));
    h.accent+=(Math.min(1,p.energy*.65+p.density*.35)-h.accent)*(1-Math.exp(-dt*1.1));
-   if(!this.reduced)h.phase+=dt*(.32+h.memory*.58);
-   const ease=1-Math.exp(-dt*2.0);v.energy.value+=(p.energy-v.energy.value)*ease;v.density.value+=(p.density-v.density.value)*ease;v.pitch.value+=(p.pitch-v.pitch.value)*ease;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
+   if(!this.reduced)h.phase+=dt*(.24+v.energy.value*.95+h.memory*.32);
+   const ease=1-Math.exp(-dt*3.4);const attack=1-Math.exp(-dt*(p.energy>v.energy.value?8.5:2.8));v.energy.value+=(p.energy-v.energy.value)*attack;v.density.value+=(p.density-v.density.value)*ease;v.pitch.value+=(p.pitch-v.pitch.value)*ease;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
   }
   // Slow camera drift, not a spin; the vanishing point remains visible.
   this.camera.position.set(0,0,0);
