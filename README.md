@@ -3,12 +3,14 @@
 
 Une improvisation. Deux présences. Aucun chemin imposé.
 
-## V0.2 — Les O•°
+## V0.3 — Traversée des O•°
 - Cliquer sur « Écouter la rencontre » : un pianiste virtuel improvise, le moteur Interweaver construit une seconde ligne en temps réel.
 - Trois comportements du pianiste virtuel : Intime, Ondulant, Vagabond, avec variations de rythme, registres, motifs et accords.
 - Régler la présence du partenaire ou activer Solo pour comparer. Nouvelle improvisation = nouvelles graines.
 - Quatre O•° : Sillage, Tresse, Ressac, Éclipse, chacun avec sa personnalité, sa palette et ses réglages persistants.
-- Membrane 3D : sa taille suit la pédale virtuelle ; deux nuées filamenteuses réagissent à leurs flux MIDI respectifs.
+- Tunnel 3D de membranes successives : perspective en profondeur, avance continue et ouverture pilotée par la pédale virtuelle.
+- Deux nuées filamenteuses calculées par shaders GPU, chacune animée par son flux MIDI : densité, forme des grains, opacité, vitesse et mémoire d'énergie évoluent sans changement de teinte. Les deux trajectoires se rapprochent localement lorsqu'elles jouent ensemble. Les palettes restent celles choisies par le pianiste.
+- Mode de mouvement réduit respecté ; le déplacement de caméra et le défilement s'arrêtent, mais la réactivité musicale reste présente.
 - Carrousel de quatre panneaux (trois commandes visibles), flèches et balayage. Appui long ou Personnaliser pour échanger les emplacements. Tous les interrupteurs restent actifs hors de leur panneau.
 - Les commandes musicales agissent en temps réel ; réverbération, patine filtrée et texture harmonique sont spécifiques au partenaire. Cinq palettes bichromes.
 - Le laboratoire affiche les notes et le temps de jeu simultané.
