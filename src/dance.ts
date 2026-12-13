@@ -5,7 +5,6 @@ export const PALETTES=[{name:'Jade & cuivre',a:'#73d5be',b:'#dba17b'},{name:'Nui
 
 // The camera travels inside a continuous field of receding bubble echoes.
 // Geometry is static: the GPU computes movement, depth, and strand morphology.
-const TAU=Math.PI*2;
 const common=`
  uniform float travel;uniform float clock;uniform float aperture;
  uniform float presence;uniform float meet;uniform float character;
@@ -27,9 +26,9 @@ const horizon=`
  vec3 horizonPoint(float z,float angle,float radius,float seed){
    float q=z+travel;
    float t=q*.36+sin(q*.17+phase)*.72;
-   float theta=t+lane*3.14159265+sin(q*.29+lane*1.3+phase)*(.28+energy*.32);
-   float braid=.5+.5*cos(q*.21+phase);
-   float r=tube(z,theta)*(.58-.23*meet*braid);
+   float braid=pow(.5+.5*cos(q*.21+character),3.);
+   float theta=t+lane*(3.14159265-2.9*meet*braid)+sin(q*.29+lane*1.3+phase)*(.28+energy*.32);
+   float r=tube(z,theta)*(.58-.37*meet*braid);
    float radial=r*(.84+.16*sin(q*.47+lane));
    vec2 axis=vec2(cos(theta),sin(theta));
    vec2 tangent=vec2(-axis.y,axis.x);
@@ -42,9 +41,7 @@ const horizon=`
    return vec3(center(z)+local,-z);
  }
 `;
-const pointVertex=`
- attribute vec3 seed;uniform float lane; // supplied below in the shared horizon source
-`.replace('uniform float lane;','')+common+horizon+`
+const pointVertex=`attribute vec3 seed;`+common+horizon+`
  uniform float pixelRatio;varying float alpha;varying float form;varying float spin;
  void main(){
    float z=1.2+mod(seed.x*43.-travel,43.);
