@@ -3,7 +3,7 @@
 
 Une improvisation. Deux présences. Aucun chemin imposé.
 
-## V0.4 — Matière sonore et visuelle
+## V0.5 — Les O•° du Yamaha CLP-825
 - Cliquer sur « Écouter la rencontre » : un pianiste virtuel improvise, le moteur Interweaver construit une seconde ligne en temps réel.
 - Trois comportements du pianiste virtuel : Intime, Ondulant, Vagabond, avec variations de rythme, registres, motifs et accords.
 - Régler la présence du partenaire ou activer Solo pour comparer. Nouvelle improvisation = nouvelles graines.
@@ -28,3 +28,9 @@ Node 24 : `npm install`, `npm test`, `npm run dev`, `npm run build`.
 
 ## Publication
 GitHub Actions → GitHub Pages. Activer Settings → Pages → Source → GitHub Actions, puis relancer le workflow.
+
+## Profil matériel CLP-825
+Source : [Yamaha CLP-825 MIDI Reference, août 2024, pp. 3-4](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf).
+Les 10 sonorités natives sont référencées dans src/yamaha.ts. Les cinq pianos sont utilisés par les O•° : Sillage (Bösendorfer), Tresse (CFX), Ressac (Stage E.Piano), Éclipse (DX E.Piano), Élan (Pop Grand). Les noms, valeurs par défaut et personnalités sont des choix créatifs de Pianorizon, non des presets Yamaha.
+Contrôles de l'alter ego : CC7 volume, CC10 panoramique, CC11 expression, CC91 réverbération, CC93 chorus, CC74 brillance. Les trois derniers sont activés via les interrupteurs du carrousel. Tous les réglages sont mémorisés par O•°. L'effet exact dépend de la voix matérielle et reste à vérifier sur le piano.
+Le module PianoMidi prépare la banque et le programme natifs et les CC sur le canal 2, sans changer la voix du clavier local. La connexion matérielle n'est toujours pas activée dans la démo autonome. Les cinq timbres Web Audio sont des approximations procédurales, et non les échantillons Yamaha. Aucune permission MIDI n'est demandée.
