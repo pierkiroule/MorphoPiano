@@ -1,8 +1,9 @@
+import {yamahaMessages,type YamahaSettings} from './yamaha.ts';
 export type MidiCallbacks={message:(data:Uint8Array)=>void;status:(message:string)=>void;lost:()=>void};
 export class PianoMidi{
  access:MIDIAccess|null=null;input:MIDIInput|null=null;output:MIDIOutput|null=null;channel=2;busy=false;
  private active=new Map<number,ReturnType<typeof setTimeout>>();
- private recent=new Map<string,number>();private generation=0;private callbacks:MidiCallbacks;
+ private recent=new Map<string,number>();private generation=0;private lastVoice:string|null=null;private lastCC=new Map<number,number>();private callbacks:MidiCallbacks;
  constructor(callbacks:MidiCallbacks){this.callbacks=callbacks;}
  async scan(){
   if(!window.isSecureContext||!navigator.requestMIDIAccess)throw Error('Ouvre Pianorizon dans Chrome ou Edge, sur HTTPS.');
@@ -27,14 +28,25 @@ export class PianoMidi{
   }catch(e){await this.release();throw e;}finally{this.busy=false;}
  }
  send(d:number[]){if(this.output?.state!=='connected')return false;try{const now=performance.now();for(const [k,t] of this.recent)if(t<now-120)this.recent.delete(k);this.recent.set(d.join(','),now);this.output.send(d);return true;}catch{return false;}}
- prepare(){if(!this.output)return false;const c=this.channel-1,yamaha=/yamaha|clavinova|clp/i.test((this.output.name||'')+' '+(this.output.manufacturer||''));
-  this.send([176+c,0,yamaha?108:0]);this.send([176+c,32,0]);this.send([192+c,0]);this.send([176+c,7,100]);this.send([176+c,11,115]);this.send([176+c,10,75]);this.send([176+c,91,64]);this.send([176+c,64,0]);return true;
+ // Explicitly for a user-selected CLP-825 output. Keep local keyboard untouched.
+ applyYamaha(settings:YamahaSettings){if(!this.output)return false;const changed=this.lastVoice!==settings.voice;
+  if(changed)this.stop();
+  const messages=yamahaMessages(settings,this.channel,changed);let ok=true;
+  for(const d of messages){if((d[0]&240)===176&&d[1]!==0&&d[1]!==32&&!changed&&this.lastCC.get(d[1])===d[2])continue;
+   if(this.send(d)){if((d[0]&240)===176)this.lastCC.set(d[1],d[2]);}else ok=false;
+  }
+  if(ok)this.lastVoice=settings.voice;return ok;
+ }
+ prepare(settings?:YamahaSettings){if(!this.output)return false;
+  this.lastVoice=null;this.lastCC.clear();const c=this.channel-1;
+  this.send([176+c,64,0]);
+  return this.applyYamaha(settings??{voice:'cfx',volume:100,expression:115,pan:75,reverb:64,chorus:0,brightness:64});
  }
  note(n:number,v:number,len:number){const c=this.channel-1;if(!this.output||n<21||n>108)return false;const old=this.active.get(n);if(old){clearTimeout(old);this.send([128+c,n,0]);}if(!this.send([144+c,n,Math.max(1,Math.min(127,Math.round(v)))]))return false;
   const timer=setTimeout(()=>{if(this.active.get(n)!==timer)return;this.active.delete(n);this.send([128+c,n,0]);},Math.max(80,len));this.active.set(n,timer);return true;
  }
  stop(){const c=this.channel-1;for(const [n,t] of this.active){clearTimeout(t);this.send([128+c,n,0]);}this.active.clear();if(this.output){this.send([176+c,64,0]);this.send([176+c,123,0]);}}
- private async release(){this.stop();const i=this.input,o=this.output;this.input=null;this.output=null;if(i)i.onmidimessage=null;await Promise.allSettled([i?.close(),o?.close()]);this.recent.clear();}
+ private async release(){this.stop();const i=this.input,o=this.output;this.input=null;this.output=null;this.lastVoice=null;this.lastCC.clear();if(i)i.onmidimessage=null;await Promise.allSettled([i?.close(),o?.close()]);this.recent.clear();}
  async disconnect(){this.generation++;await this.release();}
  async dispose(){if(this.access)this.access.onstatechange=null;await this.disconnect();this.access=null;}
 }
