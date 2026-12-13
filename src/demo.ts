@@ -35,6 +35,8 @@ export class VirtualPianist{
 // long string resonance and a natural key-release.
 export class PianoSound{
  private partnerWet:GainNode|null=null;private partnerFilter:BiquadFilterNode|null=null;private texture=false;
+ private analyser:AnalyserNode|null=null;private levelBuffer=new Float32Array(1024);
+ outputLevel(){if(!this.analyser||this.context?.state!=='running')return 0;this.analyser.getFloatTimeDomainData(this.levelBuffer);let sum=0;for(const x of this.levelBuffer)sum+=x*x;return Math.min(1,Math.sqrt(sum/this.levelBuffer.length)*9);}
  private cache=new Map<string,AudioBuffer>();private panBus:GainNode[]=[];private voiceSerial=0;
  context:AudioContext|null=null;bus:GainNode|null=null;
  voices=new Map<string,{source:AudioBufferSourceNode;gain:GainNode;pan:StereoPannerNode;id:number}>();
@@ -45,7 +47,8 @@ export class PianoSound{
   const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=.5;
   const body=c.createBiquadFilter();body.type='peaking';body.frequency.value=250;body.Q.value=.75;body.gain.value=1.8;
   const comp=c.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=18;comp.ratio.value=2.2;comp.attack.value=.012;comp.release.value=.28;
-  master.connect(hp).connect(body).connect(comp).connect(c.destination);
+  const analyser=c.createAnalyser();analyser.fftSize=1024;this.analyser=analyser;
+  master.connect(hp).connect(body).connect(comp).connect(analyser).connect(c.destination);
   const reverb=c.createConvolver(),buf=c.createBuffer(2,Math.floor(c.sampleRate*2.7),c.sampleRate);let s=42;
   for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let low=0;
    for(let i=0;i<d.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;const white=s/2147483648-1;low+=.22*(white-low);const t=i/c.sampleRate;d[i]=t<.018?0:(low*.82+white*.18)*Math.exp(-t*2.6);}
@@ -76,5 +79,5 @@ export class PianoSound{
  }
  off(lane:number,n:number){const key=lane+':'+n,a=this.voices.get(key),c=this.context;if(!a||!c)return;this.voices.delete(key);const t=c.currentTime;try{a.gain.gain.cancelAndHoldAtTime(t);}catch{a.gain.gain.cancelScheduledValues(t);}a.gain.gain.setTargetAtTime(.0001,t,.15+Math.max(0,65-n)*.0025);try{a.source.stop(t+1.05);}catch{}}
  stop(){for(const key of [...this.voices.keys()]){const [l,n]=key.split(':').map(Number);this.off(l,n);}}
- async close(){this.stop();const c=this.context;this.context=null;this.panBus=[];this.bus=null;this.partnerFilter=null;this.partnerWet=null;this.cache.clear();if(c)await c.close().catch(()=>{});}
+ async close(){this.stop();const c=this.context;this.context=null;this.panBus=[];this.bus=null;this.analyser=null;this.partnerFilter=null;this.partnerWet=null;this.cache.clear();if(c)await c.close().catch(()=>{});}
 }
