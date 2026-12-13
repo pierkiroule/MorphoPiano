@@ -29,20 +29,22 @@ export class VirtualPianist{
 }
 // Lightweight synthesized piano approximation, no sample download or MIDI hardware.
 export class PianoSound{
+ private partnerWet:GainNode|null=null;private partnerFilter:BiquadFilterNode|null=null;private texture=false;
+ configure(flags:{reverb:boolean;patine:boolean;texture:boolean}){const c=this.context;if(!c)return;const t=c.currentTime;this.partnerWet?.gain.setTargetAtTime(flags.reverb?.32:0,t,.12);this.partnerFilter?.frequency.setTargetAtTime(flags.patine?1300:18000,t,.08);this.texture=flags.texture;}
  context:AudioContext|null=null;bus:GainNode|null=null;channels:StereoPannerNode[]=[];voices=new Map<string,{nodes:OscillatorNode[];gain:GainNode}>();
  async start(){if(this.context){await this.context.resume();return;}const c=new AudioContext();this.context=c;await c.resume();
   const master=c.createGain();master.gain.value=.65;this.bus=master;
   const comp=c.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;master.connect(comp).connect(c.destination);
   const reverb=c.createConvolver(),buf=c.createBuffer(2,Math.floor(c.sampleRate*1.5),c.sampleRate);let s=42;
   for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);for(let i=0;i<d.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;d[i]=(s/2147483648-1)*Math.pow(1-i/d.length,3);}}reverb.buffer=buf;
-  const wet=c.createGain();wet.gain.value=.20;reverb.connect(wet).connect(master);
-  for(const pan of [-.38,.38]){const p=c.createStereoPanner();p.pan.value=pan;p.connect(master);p.connect(reverb);this.channels.push(p);}
+  const wet=c.createGain();wet.gain.value=.48;reverb.connect(wet).connect(master);
+  for(const [lane,pan] of [-.38,.38].entries()){const p=c.createStereoPanner();p.pan.value=pan;this.channels.push(p);if(lane===0){p.connect(master);p.connect(reverb);}else{const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=18000;p.connect(filter);filter.connect(master);this.partnerFilter=filter;const send=c.createGain();send.gain.value=0;filter.connect(send).connect(reverb);this.partnerWet=send;}}
  }
  on(lane:number,n:number,v:number){const c=this.context,out=this.channels[lane];if(!c||!out)return;this.off(lane,n);const t=c.currentTime,f=440*2**((n-69)/12),g=c.createGain(),amp=.16*(v/127)**1.5;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+.009);g.gain.exponentialRampToValueAtTime(Math.max(.00015,amp*.20),t+.58);g.gain.exponentialRampToValueAtTime(.0001,t+3.1);g.connect(out);
-  const nodes=[1,2,3,4,6].map((h,i)=>{const o=c.createOscillator(),a=c.createGain();o.frequency.value=f*h*(1+.00025*h*h);a.gain.value=[1,.27,.11,.05,.025][i]*(lane===1&&i>0?.75:1);o.connect(a).connect(g);o.start(t);o.stop(t+3.2);return o;});
+  const nodes=(lane===1&&this.texture?[1,2,3,4,6,7.03,9.015]:[1,2,3,4,6]).map((h,i)=>{const o=c.createOscillator(),a=c.createGain();o.frequency.value=f*h*(1+.00025*h*h);a.gain.value=[1,.27,.11,.05,.025,.021,.014][i]*(lane===1&&i>0?.75:1);o.connect(a).connect(g);o.start(t);o.stop(t+3.2);return o;});
   this.voices.set(lane+':'+n,{nodes,gain:g});nodes[0].onended=()=>{if(this.voices.get(lane+':'+n)?.gain===g)this.voices.delete(lane+':'+n);g.disconnect();};
  }
  off(lane:number,n:number){const key=lane+':'+n,a=this.voices.get(key),c=this.context;if(!a||!c)return;this.voices.delete(key);const t=c.currentTime;try{a.gain.gain.cancelAndHoldAtTime(t);}catch{a.gain.gain.cancelScheduledValues(t);}a.gain.gain.setTargetAtTime(.0001,t,.09);for(const o of a.nodes)try{o.stop(t+.5);}catch{}}
  stop(){for(const key of [...this.voices.keys()]){const [l,n]=key.split(':').map(Number);this.off(l,n);}}
- async close(){this.stop();const c=this.context;this.context=null;this.channels=[];this.bus=null;if(c)await c.close().catch(()=>{});}
+ async close(){this.stop();const c=this.context;this.context=null;this.channels=[];this.bus=null;this.partnerFilter=null;this.partnerWet=null;if(c)await c.close().catch(()=>{});}
 }
