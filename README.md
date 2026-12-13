@@ -16,7 +16,7 @@ Une improvisation. Deux présences. Aucun chemin imposé.
 - Le laboratoire affiche les notes et le temps de jeu simultané.
 - Piano procédural à deux couches de vélocité : cordes légèrement désaccordées, harmoniques amorties, attaque de marteau, résonance et décroissance selon le registre. Échantillons générés localement et mis en cache, panoramique par note, réverbération stéréo. Ce n'est pas un enregistrement de piano acoustique ou du Yamaha.
 - Phrasés du pianiste virtuel enrichis (rubato, motifs et accents variables, respirations). Le partenaire relâche les notes trop proches ou dissonantes lors d'une nouvelle note du pianiste.
-- Les événements note-on produisent des impulsions spatiales indépendantes sur chaque horizon ; plus de filaments et de grains, membrane ondulée et transparence variable. Aucun changement de teinte automatique.
+- Les événements note-on produisent des impulsions spatiales indépendantes sur chaque horizon. Deux rubans particulaires ouverts traversent horizontalement la scène, sans spirale. Seules les membranes concentriques avancent dans la profondeur, avec une ouverture pilotée par la pédale. Aucun changement de teinte automatique.
 
 ## Architecture
 React + Vite + TypeScript + Three.js. Le pianiste virtuel émet des messages MIDI note-on/note-off. Le moteur analyse le registre, les classes de hauteur, les notes tenues, la densité et les intervalles temporels ; il sélectionne des notes compatibles et alterne tressage, écho, dérive et retrait. Les réponses se superposent au jeu, sans tour imposé.
