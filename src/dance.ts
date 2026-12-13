@@ -12,11 +12,11 @@ const common=`
  const float TAU=6.28318530718;
  vec2 center(float z){
    float q=z+travel;
-   return vec2(.045*sin(clock*.12),.035*sin(clock*.10))*aspectScale;
+   return vec2(0.);
  }
  float tube(float z,float theta){
    float q=z+travel;
-   return aperture*(1.+.035*sin(q*.65)+.016*cos(theta*2.+character));
+   return aperture*(1.+.018*sin(q*.25));
  }
  float visibility(float z){return smoothstep(.7,3.8,z)*(1.-smoothstep(29.,44.,z));}
 `;
@@ -33,25 +33,25 @@ const horizon=`
    float total=0.;
    for(int i=0;i<6;i++){
      vec4 n=notes[i];float age=max(0.,clock-n.w);
-     float d=(s-n.x-age*2.15)*.64;
-     total+=n.y*exp(-d*d)*exp(-age*.68);
+     float d=(s-n.x-age*1.1)*.32;
+     total+=n.y*exp(-d*d)*smoothstep(0.,.65,age)*exp(-age*.45);
    }
-   return min(1.3,total);
+   return 1.-exp(-total*.7);
  }
  vec3 horizonPoint(float s,float angle,float radius,float seed){
    float u=s/44.;float x=2.*u-1.;float event=ripple(s);
    float flow=phase*.62;
    float envelope=sin(3.14159265*u);
    float meeting=meet*pow(.5+.5*cos(s*.24+character),2.);
-   float separation=(lane-.5)*(.48-.35*meeting);
-   float wave=.16*sin(s*.17+flow+lane*1.6)+.08*sin(s*.38-flow*.45+character+lane*.8);
-   float bend=wave+separation+(pitch-.5)*.24*envelope;
-   bend+=event*.11*sin(s*.8-flow)*envelope;
-   float depth=12.+1.45*sin(s*.135+flow*.4+lane*2.)+.5*sin(s*.31+lane);
-   float spread=(.023+.040*density+.028*memory+.047*energy+.05*event)*(.42+.58*envelope);
+   float separation=(lane-.5)*(.115-.065*meeting);
+   float wave=.039*sin(s*.105+flow+lane*1.6)+.017*sin(s*.23-flow*.45+character+lane*.8);
+   float bend=wave+separation+(pitch-.5)*.038*envelope;
+   bend+=event*.017*sin(s*.22-flow)*envelope;
+   float depth=12.+.8*sin(s*.105+flow*.4+lane*2.)+.22*sin(s*.21+lane);
+   float spread=(.012+.014*density+.012*memory+.012*energy+.014*event)*(.66+.34*envelope);
    // Stable offsets for individual fibres; no axial twist.
    float offsetY=cos(angle)*radius*spread;
-   float offsetZ=sin(angle)*radius*(.21+.65*density+.40*event);
+   float offsetZ=sin(angle)*radius*(.16+.27*density+.16*event);
    offsetY+=sin(s*.59+seed*19.+flow)*spread*.17*accent;
    depth+=offsetZ;
    float yy=(bend+offsetY)*halfHeight*depth;
@@ -62,16 +62,16 @@ const horizon=`
 const pointVertex=`attribute vec3 seed;`+common+horizon+`
  uniform float pixelRatio;varying float alpha;varying float form;varying float spin;
  void main(){
-   float z=mod(seed.x*44.+phase*.8,44.);
+   float z=mod(seed.x*44.+phase*.22,44.);
    vec3 p=horizonPoint(z,seed.y*TAU,sqrt(seed.z),seed.z);
    vec4 mv=modelViewMatrix*vec4(p,1.);
    gl_Position=projectionMatrix*mv;
    float weight=.28+seed.z*.72;float event=ripple(z);
-   float densityGate=smoothstep(seed.y-.12,seed.y+.10,.35+.63*density+.24*memory);
+   float densityGate=smoothstep(seed.y-.12,seed.y+.10,.66+.22*density+.10*memory);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*densityGate*partner*(.24+.32*energy+.16*memory+.36*event)*weight;
-   gl_PointSize=clamp(pixelRatio*(2.0+2.6*accent+1.5*memory+1.8*event)*weight*1.15,1.,13.*pixelRatio);
-   form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=seed.y*TAU;
+   alpha=ribbonFade(z)*densityGate*partner*(.30+.11*energy+.08*memory+.08*event)*weight;
+   gl_PointSize=clamp(pixelRatio*(1.9+.45*accent+.35*memory+.35*event)*weight*1.15,1.,4.*pixelRatio);
+   form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=0.;
  }
 `;
 const pointFragment=`
@@ -80,10 +80,10 @@ const pointFragment=`
    vec2 p=gl_PointCoord-.5;float c=cos(spin),s=sin(spin);p=mat2(c,-s,s,c)*p;
    float dotShape=length(p);
    float threadShape=length(p*vec2(1.0,2.7));
-   float diamondShape=abs(p.x)+abs(p.y)*1.6;
+   float diamondShape=abs(p.x)*.8+abs(p.y)*2.1;
    float d=mix(dotShape,threadShape,smoothstep(.22,.62,form));
    d=mix(d,diamondShape,smoothstep(.72,1.,form));
-   float core=exp(-d*d*25.)*(1.-smoothstep(.22,.48,d));float halo=exp(-dot(p,p)*9.)*(1.-smoothstep(.32,.5,length(p)));gl_FragColor=vec4(ink,(core*.8+halo*.22)*alpha);
+   float core=exp(-d*d*25.)*(1.-smoothstep(.22,.48,d));gl_FragColor=vec4(ink,core*alpha);
    #include <colorspace_fragment>
  }
 `;
@@ -94,7 +94,7 @@ const strandVertex=common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,seed.z,seed.y);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float partner=lane<.5?1.:presence;
-   alpha=ribbonFade(z)*partner*(.022+.048*energy+.026*memory+.045*ripple(z))*(.48+.52*pow(.5+.5*sin(z*.8+travel),2.));
+   alpha=ribbonFade(z)*partner*(.023+.016*energy+.012*memory+.012*ripple(z))*(.78+.22*sin(z*.18-phase*.3));
  }
 `;
 const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
@@ -103,27 +103,12 @@ const membraneVertex=common+`
  void main(){
    float z=1.05+mod(seed.x-travel,44.);
    float theta=seed.y*TAU;
-   float wave=.025*sin(theta*3.+clock*.18)+.015*cos(theta*5.-clock*.1);
-   float r=tube(z,theta)*(1.+wave);
-   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z+.065*sin(theta*2.+clock*.14));
+   float r=tube(z,theta)*(1.+seed.z);
+   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   float lace=.7+.3*cos(theta*2.);
-   alpha=visibility(z)*(.018+.035*presence+.026*meet)*(.18+.82*lace)*(.4+.6*seed.z);
+   alpha=visibility(z)*(.025+.025*presence)*exp(-abs(seed.z)*88.);
  }
 `;
-const dustVertex=common+`
- attribute vec3 seed;uniform float pixelRatio;varying float alpha;
- void main(){
-  float z=1.+mod(seed.x*44.-travel*.82,44.);
-  float theta=seed.y*TAU+sin(z*.19+clock*.08)*.35;
-  float r=tube(z,theta)*(.72+.38*seed.z);
-  vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-  gl_PointSize=clamp(pixelRatio*(1.+seed.z)*5./z,1.,5.*pixelRatio);
-  alpha=visibility(z)*(.035+.065*presence)*(.3+.7*seed.z);
- }
-`;
-const dustFragment=`uniform vec3 ink;varying float alpha;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(ink,alpha*(1.-smoothstep(.05,.5,d)));}`;
 type Uniforms=Record<string,THREE.IUniform>;
 const u=(value:any)=>({value});
 function geometry(seeds:Float32Array){
@@ -138,7 +123,7 @@ export class Dance{
  reduced=false;private lastTime=0;private advance=0;private age=0;private opening=.7;private character=0;private targetCharacter=0;
  private all:{g:THREE.BufferGeometry;m:THREE.ShaderMaterial}[]=[];
  private shared:Uniforms={travel:u(0),clock:u(0),aperture:u(2.6),presence:u(.8),meet:u(0),character:u(0),aspectScale:u(1),pixelRatio:u(1),halfWidth:u(.5),halfHeight:u(.5)};
- private horizons:Horizon[]=[];private membrane:Uniforms;private haze:Uniforms;
+ private horizons:Horizon[]=[];private membrane:Uniforms;
  constructor(host:HTMLElement,palette:number){
   this.renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});this.renderer.setClearColor(0x080a10);host.appendChild(this.renderer.domElement);
   this.camera.position.set(0,0,0);this.camera.lookAt(0,0,-1);
@@ -157,17 +142,16 @@ export class Dance{
    }
    this.add(geometry(lines),material(strandVertex,flatFragment,uniforms),false);
   }
-  // Many irregular, rounded cross-sections read as the repeated echo of a membrane.
+  // Only the bubble has circular halos. Layer thin concentric rings
+  // with small radial offsets for a soft optical glow, without rotation.
   this.membrane={...this.shared,ink:u(new THREE.Color())};
-  const rings=35,steps=160,ringData=new Float32Array(rings*steps*6);let off=0;
-  for(let i=0;i<rings;i++)for(let j=0;j<steps;j++){
-   const z=i*44/rings+.36*Math.sin(i*2.7),v=(i*.618034)%1;
-   ringData.set([z,j/steps,v,z,(j+1)/steps,v],off);off+=6;
+  const rings=23,steps=144,haloOffsets=[-.032,-.016,0,.016,.032];
+  const ringData=new Float32Array(rings*steps*haloOffsets.length*6);let off=0;
+  for(let i=0;i<rings;i++)for(const r of haloOffsets)for(let j=0;j<steps;j++){
+   const z=i*44/rings;
+   ringData.set([z,j/steps,r,z,(j+1)/steps,r],off);off+=6;
   }
   this.add(geometry(ringData),material(membraneVertex,flatFragment,this.membrane),false);
-  this.haze={...this.shared,ink:u(new THREE.Color())};
-  const haze=new Float32Array((mobile?2700:5000)*3);for(let i=0;i<haze.length;i++)haze[i]=Math.random();
-  this.add(geometry(haze),material(dustVertex,dustFragment,this.haze),true);
   this.palette(palette);
  }
  note(lane:0|1,n:number,v:number){const h=this.horizons[lane];const z=7+(n-21)/87*22;h.notes[h.cursor++%h.notes.length].set(z,v/127,n/127,this.age);}
@@ -178,23 +162,23 @@ export class Dance{
  palette(index:number){const p=PALETTES[index]||PALETTES[0];const a=new THREE.Color(p.a),b=new THREE.Color(p.b);
   this.horizons[0].uniforms.ink.value.copy(a);this.horizons[1].uniforms.ink.value.copy(b);
   // Membrane and air borrow the selected fixed tones, never cycle in hue.
-  this.membrane.ink.value.copy(a);this.haze.ink.value.copy(b);
+  this.membrane.ink.value.copy(a);
  }
  resize(w:number,h:number){const ratio=Math.min(devicePixelRatio,1.5);this.renderer.setPixelRatio(ratio);this.renderer.setSize(Math.max(1,w),Math.max(1,h));this.camera.aspect=Math.max(.2,w/Math.max(1,h));this.camera.fov=this.camera.aspect<1?62:54;this.camera.updateProjectionMatrix();this.shared.pixelRatio.value=ratio;this.shared.aspectScale.value=Math.min(1,this.camera.aspect);const half=Math.tan(this.camera.fov*Math.PI/360);this.shared.halfHeight.value=half;this.shared.halfWidth.value=half*this.camera.aspect;}
  draw(time:number,a:Pulse,b:Pulse,presence=.65,profile=0){
   const dt=this.lastTime?Math.max(0,Math.min(.075,time-this.lastTime)):.016;this.lastTime=time;
-  const smooth=1-Math.exp(-dt*5);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
+  const smooth=1-Math.exp(-dt*3.6);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
   this.targetCharacter=profile*.85;this.character+=(this.targetCharacter-this.character)*(1-Math.exp(-dt*1.3));
-  const meet=Math.min(a.energy,b.energy)*this.opening;
-  this.age+=dt;if(!this.reduced){this.advance+=dt*(.44+.48*a.energy+.30*b.energy*this.opening);}
+  const meet=Math.min(this.horizons[0].memory,this.horizons[1].memory)*this.opening;
+  this.age+=dt;if(!this.reduced){this.advance+=dt*.48;}
   this.shared.travel.value=this.advance;this.shared.clock.value=this.age;
   this.shared.aperture.value=.9+this.opening*3.15;this.shared.presence.value=this.opening;this.shared.meet.value=meet;this.shared.character.value=this.character;
   for(let k=0;k<2;k++){
    const p=k?b:a,h=this.horizons[k],v=h.uniforms;
-   h.memory+=(p.energy-h.memory)*(1-Math.exp(-dt*(p.energy>h.memory?1.4:.38)));
-   h.accent+=(Math.min(1,p.energy*.65+p.density*.35)-h.accent)*(1-Math.exp(-dt*3));
-   if(!this.reduced)h.phase+=dt*(.16+p.density*.56+p.energy*.55);
-   v.energy.value=p.energy;v.density.value=p.density;v.pitch.value=p.pitch;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
+   h.memory+=(p.energy-h.memory)*(1-Math.exp(-dt*(p.energy>h.memory?1.25:.65)));
+   h.accent+=(Math.min(1,p.energy*.65+p.density*.35)-h.accent)*(1-Math.exp(-dt*1.1));
+   if(!this.reduced)h.phase+=dt*(.12+h.memory*.15);
+   const ease=1-Math.exp(-dt*1.5);v.energy.value+=(p.energy-v.energy.value)*ease;v.density.value+=(p.density-v.density.value)*ease;v.pitch.value+=(p.pitch-v.pitch.value)*ease;v.memory.value=h.memory;v.accent.value=h.accent;v.phase.value=h.phase+this.character;
   }
   // Slow camera drift, not a spin; the vanishing point remains visible.
   this.camera.position.set(0,0,0);
