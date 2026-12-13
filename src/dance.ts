@@ -23,20 +23,22 @@ const common=`
 const horizon=`
  uniform float lane;uniform float energy;uniform float density;uniform float pitch;
  uniform float memory;uniform float accent;uniform float phase;
+ uniform vec4 notes[6];
+ float ripple(float z){float q=z+travel,energySum=0.;for(int i=0;i<6;i++){vec4 n=notes[i];float age=clock-n.w;float d=(q-n.x)*.78;energySum+=n.y*exp(-d*d)*exp(-max(0.,age)*.48);}return min(1.3,energySum);}
  vec3 horizonPoint(float z,float angle,float radius,float seed){
    float q=z+travel;
-   float t=q*.36+sin(q*.17+phase)*.72;
+   float t=q*(.23+.055*character)+sin(q*.17+phase)*.9+.3*sin(q*.46-phase*.4);
    float braid=pow(.5+.5*cos(q*.21+character),3.);
    float theta=t+lane*(3.14159265-2.9*meet*braid)+sin(q*.29+lane*1.3+phase)*(.28+energy*.32);
-   float r=tube(z,theta)*(.58-.37*meet*braid);
+   float r=tube(z,theta)*(.57-.34*meet*braid);
    float radial=r*(.84+.16*sin(q*.47+lane));
    vec2 axis=vec2(cos(theta),sin(theta));
    vec2 tangent=vec2(-axis.y,axis.x);
    float envelope=.5+.5*sin(q*1.2-phase*2.);
-   float spread=(.045+.085*density+.085*memory+.14*energy*envelope)*aperture;
-   float twist=angle+q*.7+phase*.6;
+   float event=ripple(z);float spread=(.035+.065*density+.075*memory+.11*energy*envelope+.085*event)*aperture;
+   float twist=angle+q*(.42+.1*character)+phase*.6+.32*sin(q*.72+angle*2.);
    vec2 local=axis*(radial+cos(twist)*spread*radius)+tangent*(sin(twist)*spread*radius*(1.+accent*.8));
-   local.y+=(pitch-.5)*aperture*.37*sin(q*.31+lane);
+   local.y+=(pitch-.5)*aperture*.52*sin(q*.31+lane);local+=tangent*event*.19*aperture*sin(q*2.2+phase);
    local+=vec2(sin(q*1.9+seed*19.),cos(q*1.7+seed*23.))*spread*.16*accent;
    return vec3(center(z)+local,-z);
  }
@@ -48,12 +50,12 @@ const pointVertex=`attribute vec3 seed;`+common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,sqrt(seed.z),seed.z);
    vec4 mv=modelViewMatrix*vec4(p,1.);
    gl_Position=projectionMatrix*mv;
-   float weight=.42+seed.z*.58;
+   float weight=.28+seed.z*.72;float event=ripple(z);
    float densityGate=smoothstep(seed.y-.12,seed.y+.10,.35+.63*density+.24*memory);
    float partner=lane<.5?1.:presence;
-   alpha=visibility(z)*densityGate*partner*(.16+.42*energy+.20*memory)*weight;
-   gl_PointSize=clamp(pixelRatio*(2.2+3.0*accent+1.6*memory)*weight*7./z,1.,11.*pixelRatio);
-   form=clamp(seed.z*.48+accent*.38+memory*.28,0.,1.);spin=seed.y*TAU+phase*.35;
+   alpha=visibility(z)*densityGate*partner*(.24+.32*energy+.16*memory+.36*event)*weight;
+   gl_PointSize=clamp(pixelRatio*(2.0+2.6*accent+1.5*memory+1.8*event)*weight*8./z,1.,13.*pixelRatio);
+   form=clamp(seed.z*.58+accent*.28+event*.23,0.,1.);spin=seed.y*TAU+phase*.35;
  }
 `;
 const pointFragment=`
@@ -65,8 +67,8 @@ const pointFragment=`
    float diamondShape=abs(p.x)+abs(p.y)*1.6;
    float d=mix(dotShape,threadShape,smoothstep(.22,.62,form));
    d=mix(d,diamondShape,smoothstep(.72,1.,form));
-   float a=exp(-d*d*13.)*(1.-smoothstep(.25,.49,d));
-   gl_FragColor=vec4(ink,a*alpha);
+   float core=exp(-d*d*25.)*(1.-smoothstep(.22,.48,d));float halo=exp(-dot(p,p)*9.)*(1.-smoothstep(.32,.5,length(p)));gl_FragColor=vec4(ink,(core*.8+halo*.22)*alpha);
+   #include <colorspace_fragment>
  }
 `;
 const strandVertex=common+horizon+`
@@ -76,20 +78,21 @@ const strandVertex=common+horizon+`
    vec3 p=horizonPoint(z,seed.y*TAU,seed.z,seed.y);
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    float partner=lane<.5?1.:presence;
-   alpha=visibility(z)*partner*(.025+.055*energy+.035*memory)*(.7+.3*sin(z*.8+travel));
+   alpha=visibility(z)*partner*(.018+.043*energy+.026*memory+.045*ripple(z))*(.48+.52*pow(.5+.5*sin(z*.8+travel),2.));
  }
 `;
-const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);}`;
+const flatFragment=`uniform vec3 ink;varying float alpha;void main(){gl_FragColor=vec4(ink,alpha);\n#include <colorspace_fragment>\n}`;
 const membraneVertex=common+`
  attribute vec3 seed;varying float alpha;
  void main(){
    float z=1.05+mod(seed.x-travel,44.);
    float theta=seed.y*TAU;
-   float wave=.12*sin(theta*3.+z*.51+clock*.18)+.05*cos(theta*5.-z*.4);
+   float wave=.105*sin(theta*3.+z*.51+clock*.18)+.075*cos(theta*5.-z*.4)+.04*sin(theta*9.+z*.23);
    float r=tube(z,theta)*(1.+wave);
-   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z);
+   vec3 p=vec3(center(z)+vec2(cos(theta),sin(theta))*r,-z+.23*sin(theta*2.+z*.24)+.17*sin(theta*3.-z*.52));
    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   alpha=visibility(z)*(.055+.055*presence+.038*meet)*(.7+.3*seed.z);
+   float lace=pow(.5+.5*sin(theta*2.+z*.22),2.);
+   alpha=visibility(z)*(.018+.035*presence+.026*meet)*(.18+.82*lace)*(.4+.6*seed.z);
  }
 `;
 const dustVertex=common+`
@@ -113,7 +116,7 @@ function geometry(seeds:Float32Array){
 function material(vertexShader:string,fragmentShader:string,uniforms:Uniforms){
  return new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending});
 }
-type Horizon={uniforms:Uniforms;memory:number;phase:number;accent:number};
+type Horizon={uniforms:Uniforms;memory:number;phase:number;accent:number;notes:THREE.Vector4[];cursor:number};
 export class Dance{
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(54,1,.1,80);
  reduced=false;private lastTime=0;private advance=0;private age=0;private opening=.7;private character=0;private targetCharacter=0;
@@ -123,14 +126,15 @@ export class Dance{
  constructor(host:HTMLElement,palette:number){
   this.renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});this.renderer.setClearColor(0x080a10);host.appendChild(this.renderer.domElement);
   this.camera.position.set(0,0,0);this.camera.lookAt(0,0,-1);
-  const mobile=innerWidth<700, count=mobile?7500:15000;
+  const mobile=innerWidth<700, count=mobile?10500:22000;
   for(let k=0;k<2;k++){
-   const uniforms={...this.shared,lane:u(k),energy:u(0),density:u(0),pitch:u(.5),memory:u(0),accent:u(0),phase:u(k*.8),ink:u(new THREE.Color())};
-   this.horizons.push({uniforms,memory:0,phase:k*.8,accent:0});
+   const notes=Array.from({length:6},()=>new THREE.Vector4(0,0,0,-100));
+   const uniforms={...this.shared,lane:u(k),energy:u(0),density:u(0),pitch:u(.5),memory:u(0),accent:u(0),phase:u(k*.8),notes:u(notes),ink:u(new THREE.Color())};
+   this.horizons.push({uniforms,memory:0,phase:k*.8,accent:0,notes,cursor:0});
    const seeds=new Float32Array(count*3);
    for(let i=0;i<seeds.length;i++)seeds[i]=Math.random();
    this.add(geometry(seeds),material(pointVertex,pointFragment,uniforms),true);
-   const threads=mobile?18:30,segments=160,lines=new Float32Array(threads*segments*6);let j=0;
+   const threads=mobile?30:48,segments=190,lines=new Float32Array(threads*segments*6);let j=0;
    for(let i=0;i<threads;i++)for(let n=0;n<segments;n++){
     const a=1.2+43*n/segments,b=1.2+43*(n+1)/segments,theta=i/threads,r=.25+.75*((i*.618034)%1);
     lines.set([a,theta,r,b,theta,r],j);j+=6;
@@ -139,17 +143,19 @@ export class Dance{
   }
   // Many irregular, rounded cross-sections read as the repeated echo of a membrane.
   this.membrane={...this.shared,ink:u(new THREE.Color())};
-  const rings=22,steps=128,ringData=new Float32Array(rings*steps*6);let off=0;
+  const rings=35,steps=160,ringData=new Float32Array(rings*steps*6);let off=0;
   for(let i=0;i<rings;i++)for(let j=0;j<steps;j++){
-   const z=i*2+.21*Math.sin(i*2.7),v=(i*.618034)%1;
+   const z=i*44/rings+.36*Math.sin(i*2.7),v=(i*.618034)%1;
    ringData.set([z,j/steps,v,z,(j+1)/steps,v],off);off+=6;
   }
   this.add(geometry(ringData),material(membraneVertex,flatFragment,this.membrane),false);
   this.haze={...this.shared,ink:u(new THREE.Color())};
-  const haze=new Float32Array((mobile?1800:3500)*3);for(let i=0;i<haze.length;i++)haze[i]=Math.random();
+  const haze=new Float32Array((mobile?2700:5000)*3);for(let i=0;i<haze.length;i++)haze[i]=Math.random();
   this.add(geometry(haze),material(dustVertex,dustFragment,this.haze),true);
   this.palette(palette);
  }
+ note(lane:0|1,n:number,v:number){const h=this.horizons[lane];const z=6.2+(1-(n-21)/87)*10.5;h.notes[h.cursor++%h.notes.length].set(this.advance+z,v/127,n/127,this.age);}
+ resetNotes(){for(const h of this.horizons){h.memory=0;h.accent=0;for(const n of h.notes)n.set(0,0,0,-100);}}
  private add(g:THREE.BufferGeometry,m:THREE.ShaderMaterial,points:boolean){
   const obj=points?new THREE.Points(g,m):new THREE.LineSegments(g,m);obj.frustumCulled=false;this.scene.add(obj);this.all.push({g,m});
  }
@@ -164,9 +170,9 @@ export class Dance{
   const smooth=1-Math.exp(-dt*5);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
   this.targetCharacter=profile*.85;this.character+=(this.targetCharacter-this.character)*(1-Math.exp(-dt*1.3));
   const meet=Math.min(a.energy,b.energy)*this.opening;
-  if(!this.reduced){this.age+=dt;this.advance+=dt*(.65+.65*a.energy+.40*b.energy*this.opening);}
+  if(!this.reduced){this.age+=dt;this.advance+=dt*(.44+.48*a.energy+.30*b.energy*this.opening);}
   this.shared.travel.value=this.advance;this.shared.clock.value=this.age;
-  this.shared.aperture.value=1.05+this.opening*3.35;this.shared.presence.value=this.opening;this.shared.meet.value=meet;this.shared.character.value=this.character;
+  this.shared.aperture.value=.9+this.opening*3.15;this.shared.presence.value=this.opening;this.shared.meet.value=meet;this.shared.character.value=this.character;
   for(let k=0;k<2;k++){
    const p=k?b:a,h=this.horizons[k],v=h.uniforms;
    h.memory+=(p.energy-h.memory)*(1-Math.exp(-dt*(p.energy>h.memory?1.4:.38)));
