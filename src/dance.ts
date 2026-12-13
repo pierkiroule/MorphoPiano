@@ -170,7 +170,7 @@ export class Dance{
   const smooth=1-Math.exp(-dt*5);this.opening+=(Math.max(0,Math.min(1,presence))-this.opening)*smooth;
   this.targetCharacter=profile*.85;this.character+=(this.targetCharacter-this.character)*(1-Math.exp(-dt*1.3));
   const meet=Math.min(a.energy,b.energy)*this.opening;
-  if(!this.reduced){this.age+=dt;this.advance+=dt*(.44+.48*a.energy+.30*b.energy*this.opening);}
+  this.age+=dt;if(!this.reduced){this.advance+=dt*(.44+.48*a.energy+.30*b.energy*this.opening);}
   this.shared.travel.value=this.advance;this.shared.clock.value=this.age;
   this.shared.aperture.value=.9+this.opening*3.15;this.shared.presence.value=this.opening;this.shared.meet.value=meet;this.shared.character.value=this.character;
   for(let k=0;k<2;k++){
