@@ -1,31 +1,40 @@
-# MorphoPiano•° — Atelier sonore (V0.10)
+# pianOrizon•°
 
-Un nouvel horizon pour chaque improvisation. Un seul pianiste, aucune improvisation autonome.
+**De nouveaux horizons pour vos improvisations.**
 
-## Utilisation
-- Explorer : activer le son puis jouer le clavier tactile pentatonique (multitouch et clavier AZERTY). Choisir un style et comparer le piano original à sa morphose avec le curseur ou l'oscillateur.
-- Yamaha USB : mode expérimental. CLP-825 en USB-MIDI, désactiver manuellement Local Control sur le piano avant de connecter. Choisir les ports d'entrée et de sortie du CLP-825. Le moteur matériel rejoue les notes sur les canaux 2 (original CFX), 3 (morphose), 4 (cordes), 5 (échos). Le clavier doit transmettre sur le canal 1. La pédale centrale CC66 bascule le mix. La pédale forte CC64 transmet le sustain. Réactiver Local Control après déconnexion. Ne pas utiliser d'autres apps sur ces canaux. Aucun audio Web Audio n'est ajouté au Yamaha dans ce mode.
-- Six profils : Feutré, Cinématique, Onirique, Noir, Vintage, Éthéré. Réglages mémorisés par style.
-- Les effets dépendent des possibilités du moteur Yamaha. Attaque, relâchement et EQ de l'aperçu audio ne sont pas envoyés au matériel. Le mix natif et la compatibilité des commandes restent à tester sur le CLP-825.
+pianOrizon transforme le piano numérique en un espace d'exploration sonore et visuelle. Un seul pianiste, aucune improvisation autonome. Pas de grille rythmique obligatoire ni de studio multipiste.
 
-## Banque audio
-Salamander Grand Piano V3 — Alexander Holm, Yamaha C5 enregistré. [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). [Collection originale](https://archive.org/details/SalamanderGrandPianoV3). [Distribution MP3 Tone.js](https://github.com/Tonejs/audio/tree/master/salamander). MorphoPiano sélectionne 20 hauteurs, transpose entre échantillons, façonne les enveloppes et applique des effets temps réel. Une seule couche de vélocité dans cette distribution. Vintage utilise une synthèse locale de piano électrique, Éthéré ajoute une nappe synthétique. Il ne s'agit pas d'échantillons CFX ou Bösendorfer du CLP-825.
-La compilation tente de télécharger les MP3 dans public/samples pour les servir depuis GitHub Pages. Si nécessaire, l'aperçu tente la source distante, puis une synthèse locale de secours. L'interface indique si la banque est disponible.
+## Trois espaces
+
+- **Orizons — O•°** : six identités sonores et six sculptures 3D associées. Velours / Velvet, Mercury, Prism, Obsidian, Bloom, Nebula. Jeu libre, comparaison original / morphose, pédale centrale et oscillateur.
+- **Traces** : mémoire locale MIDI dès les premières notes. Conserver, réécouter, changer d'Orizon, réenregistrer, découper, dupliquer, déplacer et corriger. Une seule ligne temporelle, sans quantification imposée. L'édition détaillée est repliée.
+- **Éditions** : rejouer les traces sur le piano et capturer son audio USB sans retour logiciel. Puis exporter le même master en WAV PCM 24 bits, MP3 et vidéo portrait. MP4 si le navigateur l'encode, WebM sinon. La vidéo est régénérée à partir des événements MIDI et de la sculpture, sans nouvelle relecture matérielle. Aucun encodage en live.
+
+## Jouer
+
+Aperçu tactile : activer le son puis jouer le clavier pentatonique multitouch (AZERTY également). Le timbre logiciel n'est pas le timbre exact du Yamaha.
+
+Mode Yamaha USB expérimental (CLP-825) : désactiver manuellement Local Control sur le piano avant la connexion, sélectionner explicitement les ports MIDI. Le clavier transmet sur le canal 1. Le moteur matériel rejoue les notes sur les canaux 2 (CFX original), 3 (Orizon), 4 (cordes), 5 (échos). La pédale centrale CC66 bascule le mix par pression courte ; un appui long active/désactive l'oscillateur. La pédale forte CC64 transmet le sustain. Réactiver Local Control après déconnexion. Ne pas utiliser d'autres apps sur ces canaux. Aucun audio USB ouvert en jeu natif.
+
+La mémoire s'active dès la première note et reste dans l'application. Conserver ou effacer une prise, ou passer dans Traces après avoir relâché les touches et le sustain pour conserver la prise. La déconnexion termine également la prise. Les traces sont sauvegardées localement. Une œuvre contient au plus 60 clips et 10 minutes ; le fichier .morpho.json conserve les notes, pédales et automatisations, tandis que le MIDI standard transporte les notes et le sustain. Les clés locales historiques et le format de fichier restent compatibles. L'export fichier permet de conserver d'autres œuvres.
+
+## Produire une édition
+
+Connecter le piano et désactiver Audio Loopback (confirmation utilisateur). Dans Éditions, choisir explicitement l'entrée USB du piano. Le collecteur AudioWorklet produit uniquement des zéros en sortie ; un gain nul constitue une seconde protection. Le MIDI est rejoué en temps réel. Le master audio reste en mémoire ; télécharger les fichiers avant de fermer ou modifier l'œuvre.
+
+Limite actuelle de capture : trois minutes. Le WAV encode les échantillons réellement fournis par le navigateur en PCM 24 bits sans prétendre augmenter la résolution native. Le MP3 est produit par un worker séparé à 320 kb/s, aux fréquences prises en charge. La vidéo portrait est produite séparément avec MediaRecorder et une nouvelle sculpture synchronisée sur le master ; le rendu n'est pas une reproduction visuelle pixel pour pixel du live. La qualité et la disponibilité de WebMIDI, USB Audio, des encodeurs et la latence doivent être validées sur le matériel cible.
+
+## Banque audio de démonstration
+
+Salamander Grand Piano V3 — Alexander Holm, Yamaha C5 enregistré. [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). [Collection originale](https://archive.org/details/SalamanderGrandPianoV3). [Distribution MP3 Tone.js](https://github.com/Tonejs/audio/tree/master/salamander). Une couche de vélocité ; 20 hauteurs, transpositions intermédiaires. Synthèse de secours si indisponible. Les profils ne sont pas les presets Yamaha. Les anciennes briques de patine restent dans le dépôt, mais ne font pas partie du jeu Pure MIDI.
 
 ## Construction
-Node 24 : npm install, npm run samples, npm run dev. npm run build effectue les tests, télécharge les échantillons puis compile Vite. Déploiement GitHub Actions / Pages.
 
-## Documentation matériel
-[Yamaha CLP-825 MIDI Reference, août 2024](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf). Codes de banques et de programmes dans src/yamaha.ts. Les presets sont des choix créatifs MorphoPiano, non des presets Yamaha.
+Node 24. npm install, npm run dev. npm run build effectue les tests, prépare les échantillons et l'encodeur MP3, puis compile Vite. Déploiement GitHub Actions / Pages.
 
-## Patine•°
-Sélectionner Pluie, Vinyle, Océan, Feu, Aube ou une URL HTTPS directe vers un fichier audio (CORS, taille limitée à 12 Mo). Les textures sont recoupées à 60 s au maximum après décodage, fondues à la jonction et normalisées. Vinyle est une synthèse locale originale, les quatre autres sources sont distribuées avec leurs crédits par [moonseal](https://github.com/twtrubiks/moonseal/blob/main/public/audio/README.md) (voir public/textures/ATTRIBUTION.txt produit lors du build). Mode réactif : une note ouvre progressivement l'enveloppe, puis la texture se résorbe. Mode continu : boucle discrète. Dans les deux cas, son intensité suit le mix Original/Morphose ; les paramètres sont mémorisés par O•°. En Explorer, la texture traverse le master et son limiteur. En Yamaha USB, une sortie audio logicielle distincte est utilisée, éventuellement le CLP-825 en USB Audio selon le routage système. MIDI seul ne transporte pas la texture. Les liens personnels sont chargés directement par le navigateur, sans proxy ; fournir uniquement des fichiers que l'on a le droit d'utiliser.
-## Collection I — Atelier
-Six matières sculpturales GPU (Velvet, Mercury, Prism, Obsidian, Bloom, Nebula) remplacent définitivement les deux voilures dans l'application. La géométrie, les matières, la lumière et les particules évoluent selon le mix, les notes, la vélocité, les accords, les graves/aigus et le sustain. En mode Explorer le niveau audio de sortie module le rendu ; en mode Yamaha le MIDI pilote la sculpture sans capture audio obligatoire. L'option Écoute USB analyse une entrée choisie explicitement, dans un circuit à gain zéro, sans enregistrement ni réinjection. La compatibilité de l'entrée USB dépend du navigateur et du matériel.
-- Immersion : agrandit la scène, masque les réglages secondaires ; Échap pour revenir.
-- Capturer : génère une carte de la sculpture PNG (1080 × 1350).
-- Collection privée : conserver jusqu'à 40 études de timbre et mix, localement. Un lien de partage transporte uniquement les paramètres musicaux validés, jamais une URL personnelle de patine, ni une identité de périphérique, ni un enregistrement. Lien de partage et export ne nécessitent aucun compte.
-- Pédale centrale CC66 : pression courte bascule Original/Morphose ; appui long (650 ms) active/désactive l'oscillateur. La pédale forte reste le sustain. À vérifier sur le CLP-825.
-- Palette graphite, ivoire et matériaux par édition ; chaque nom de matière est associé à un preset sonore existant.
-- Le manifeste et l'icône sont fournis, mais il n'y a pas de garantie de fonctionnement hors ligne.
-- Nouvelle URL : https://pierkiroule.github.io/MorphoPiano/
+- [Documentation MIDI Yamaha CLP-825 (août 2024)](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf). 
+- MP3 : @breezystack/lamejs 1.2.7 (LGPL-3.0), module non modifié servi séparément avec notices et source dans vendor/. Wrapper public/mp3.worker.js LGPL-3.0-only. Vérifier la provenance et les obligations de distribution avant commercialisation.
+- Déploiement : https://pierkiroule.github.io/PianoRizon/
+- Aucun compte, serveur d'enregistrement ni garantie de fonctionnement hors ligne.
+
+Version 0.11.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.
