@@ -21,14 +21,14 @@ export function analyze(notes:Note[],now:number):Context{
  return {pcs:best.pcs,root:best.root,minor:best.minor,confidence,center,beat,density:recent.filter(x=>x.t>=now-2000).length/2};
 }
 const consonant=[0,3,4,5,7,8,9];
-export function candidates(ctx:Context,last:number[],previous:number,occupied:number[]){
+export function candidates(ctx:Context,last:number[],previous:number,occupied:number[],guided:readonly number[]|null=null){
  const observed=new Set(last.map(pc));const anchor=last.at(-1)??60;
  const result:{n:number;score:number}[]=[];
  for(let n=36;n<=91;n++){
   if(occupied.includes(n))continue;
   const consonance=occupied.length?occupied.every(x=>consonant.includes(pc(n-x))):consonant.includes(pc(n-anchor));
   if(!consonance)continue;
-  const safe=observed.has(pc(n))||(ctx.confidence>.16&&ctx.pcs.includes(pc(n)));
+  const safe=guided?guided.includes(pc(n)):observed.has(pc(n))||(ctx.confidence>.16&&ctx.pcs.includes(pc(n)));
   if(!safe)continue;
   const register=Math.abs(n-ctx.center),step=Math.abs(n-previous);
   let score=2.2-Math.abs(register-12)*.075-Math.max(0,step-7)*.15+(step===0?-.8:.2);
@@ -41,30 +41,31 @@ export function candidates(ctx:Context,last:number[],previous:number,occupied:nu
 }
 export type Mode='tressage'|'echo'|'derive'|'retrait';
 export class Interweaver{
- notes:Note[]=[];held=new Set<number>();sustained=new Set<number>();pedal=false;last=-Infinity;next=0;previous=67;mode:Mode='tressage';modeUntil=0;motifs:Note[][]=[];echoIndex=0;random:()=>number;lastMotif=0;played=0;private lastChoice:Mode='tressage';private orizon:Orizon=ORIZONS[0];private flags:Flags={...defaultConfig(ORIZONS[0]).flags,derive:true,retrait:true};private arpIndex=0;
+ notes:Note[]=[];held=new Set<number>();sustained=new Set<number>();pedal=false;last=-Infinity;next=0;previous=67;mode:Mode='tressage';modeUntil=0;motifs:Note[][]=[];echoIndex=0;random:()=>number;lastMotif=0;played=0;private lastChoice:Mode='tressage';private orizon:Orizon=ORIZONS[0];private flags:Flags={...defaultConfig(ORIZONS[0]).flags,derive:true,retrait:true};private arpIndex=0;private guided:readonly number[]|null=null;private replies=0;
+ guide(scale:readonly number[]|null){this.guided=scale;}
  configure(orizon:Orizon,flags:Flags){if(this.orizon.id!==orizon.id||(['echo','tressage','derive','retrait'] as const).some(k=>this.flags[k]!==flags[k]))this.modeUntil=0;this.orizon=orizon;this.flags=flags;}
  constructor(seed=Date.now()){let s=seed>>>0;this.random=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);}
- on(n:number,v:number,t:number){if(!v){this.off(n);return;}this.held.add(n);this.sustained.delete(n);this.notes.push({n,v,t});if(this.notes.length>160)this.notes.shift();this.last=t;if(!this.next)this.next=t+550;
+ on(n:number,v:number,t:number){if(!v){this.off(n);return;}if(this.guided&&t-this.last>2600){this.next=t+240;this.modeUntil=0;this.replies=0;}this.held.add(n);this.sustained.delete(n);this.notes.push({n,v,t});if(this.notes.length>160)this.notes.shift();this.last=t;if(!this.next)this.next=t+550;
   if(this.notes.length>=4&&this.played-this.lastMotif>=4){const m=this.notes.slice(-4);if(m[3].t-m[0].t>180&&m[3].t-m[0].t<7000){this.motifs.push(m);if(this.motifs.length>12)this.motifs.shift();this.lastMotif=this.played;}}
   this.played++;
  }
  off(n:number){this.held.delete(n);if(this.pedal)this.sustained.add(n);else this.sustained.delete(n);}
  sustain(on:boolean){this.pedal=on;if(!on)this.sustained.clear();}
- reset(){this.notes=[];this.held.clear();this.sustained.clear();this.pedal=false;this.last=-Infinity;this.next=0;this.motifs=[];this.lastMotif=0;this.played=0;this.mode='tressage';this.modeUntil=0;this.echoIndex=0;this.previous=67;}
+ reset(){this.notes=[];this.held.clear();this.sustained.clear();this.pedal=false;this.last=-Infinity;this.next=0;this.motifs=[];this.lastMotif=0;this.played=0;this.mode='tressage';this.modeUntil=0;this.echoIndex=0;this.previous=67;this.replies=0;}
  tick(now:number,presence=0.6):Reply[]{
   if(!this.notes.length||now<this.next||now-this.last>(this.flags.initiative?7200:2600)||presence<=0)return [];
   if(!this.flags.echo&&!this.flags.tressage&&!this.flags.derive)return [];
   const ctx=analyze(this.notes,now),silence=now-this.last,active=[...new Set([...this.held,...this.sustained])],recent=this.notes.filter(n=>now-n.t<4200).map(n=>n.n);
   if(now>=this.modeUntil){
    const modes:Mode[]=['echo','tressage','derive','retrait'];
-   const pool=modes.filter(m=>this.flags[m]);if(!pool.length){this.mode='retrait';this.modeUntil=now+500;return [];}
+   const pool=modes.filter(m=>this.flags[m]&&(!this.guided||this.replies>0||m!=='retrait'));if(!pool.length){this.mode='retrait';this.modeUntil=now+500;return [];}
    const weights=pool.map(m=>this.orizon.bias[modes.indexOf(m)]*(m===this.lastChoice?.55:1)*(ctx.density>5&&m==='retrait'?3:1)*(silence>1400&&m==='echo'?2:1));
    let draw=this.random()*weights.reduce((a,b)=>a+b,0);let choice=pool[0];for(let i=0;i<pool.length;i++){draw-=weights[i];if(draw<=0){choice=pool[i];break;}}
    this.mode=choice;this.lastChoice=choice;this.modeUntil=now+2800+this.random()*4400;this.echoIndex=0;
   }
   const beat=ctx.beat;this.next=now+Math.max(150,beat*(ctx.density>4?1.5:.85+this.random()*.55)/(Math.max(.15,presence)*this.orizon.density*(this.flags.arpeges?1.65:1)*(this.flags.initiative?1.15:.8)));
   if(this.mode==='retrait'||(ctx.density>6&&this.random()<.7))return [];
-  const ref=recent.length?recent:this.notes.slice(-8).map(n=>n.n),options=candidates(ctx,ref,this.previous,active);
+  const ref=recent.length?recent:this.notes.slice(-8).map(n=>n.n),options=candidates(ctx,ref,this.previous,active,this.guided);
   if(!options.length)return [];
   let n=options[Math.floor(this.random()*Math.min(this.flags.surprise?8:3,options.length))].n;
   if(this.mode==='echo'&&this.motifs.length){
@@ -75,9 +76,9 @@ export class Interweaver{
   if(this.flags.arpeges&&this.mode!=='echo'){const sorted=options.slice(0,12).sort((a,b)=>a.n-b.n);n=sorted[this.arpIndex++%sorted.length].n;}
   this.previous=n;
   const avg=this.notes.slice(-8).reduce((a,b)=>a+b.v,0)/Math.min(8,this.notes.length);
-  const v=Math.round(bound(avg*.63*presence*(.83+this.random()*.25),20,75));
+  const v=Math.round(bound(avg*(this.guided?.87:.63*presence)*(.83+this.random()*.25),20,75));
   const len=bound(beat*(this.mode==='derive'?1.5:.65+this.random()*.45),140,1150);
-  const result:Reply[]=[{n,v,len,delay:0}];
+  this.replies++;const result:Reply[]=[{n,v,len,delay:0}];
   if(this.flags.octaves&&presence>.3){const oct=options.find(x=>Math.abs(x.n-n)===12);if(oct)result.push({n:oct.n,v:Math.max(12,Math.round(v*.52)),len,delay:0});}
   if(this.flags.harmonies&&presence>.4){const harmony=options.find(x=>!result.some(r=>r.n===x.n)&&[3,4,7,8,9].includes(Math.abs(x.n-n)%12)&&result.every(r=>consonant.includes(pc(x.n-r.n))));if(harmony)result.push({n:harmony.n,v:Math.max(12,Math.round(v*.48)),len:len*.85,delay:0});}
   return result;
