@@ -1,4 +1,4 @@
-name: Build and publish Pianorizon
+name: Build and publish MorphoPiano
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pianorizon-pages
+  group: morphopiano-pages
   cancel-in-progress: true
 jobs:
   build:
