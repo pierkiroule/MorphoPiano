@@ -23,3 +23,34 @@ test('five Yamaha-inspired local preview voices differ',()=>{const waves=['cfx',
 import {TOUCH_KEYS,EXPLORE_SCALE,touchVelocity} from '../src/explore.ts';
 test('touch piano uses unique notes in a two-octave pentatonic scale',()=>{assert.equal(TOUCH_KEYS.length,10);assert.equal(new Set(TOUCH_KEYS.map(k=>k.n)).size,10);assert.ok(TOUCH_KEYS.every(k=>EXPLORE_SCALE.includes(k.n%12)));assert.equal(touchVelocity(0),48);assert.equal(touchVelocity(1),96);assert.equal(touchVelocity(.5,.8),86);});
 test('Explorer listens first, then replies promptly in the guided scale for every Orizon',()=>{for(const o of ORIZONS){const e=new Interweaver(19);e.guide(EXPLORE_SCALE);e.configure(o,defaultConfig(o).flags);assert.deepEqual(e.tick(100),[]);e.on(60,82,150);assert.deepEqual(e.tick(300),[]);const first=e.tick(400,.8);assert.ok(first.length,o.id);assert.ok(first[0].v>=40,o.id+' primary response');assert.ok(first.every(n=>EXPLORE_SCALE.includes(n.n%12)&&n.n!==60&&n.v>=12&&n.v<=75),o.id+' all voices');e.off(60);let replies=first.length;for(let t=425;t<10000;t+=25){if(t%500===0)e.on(TOUCH_KEYS[(t/500)%10].n,76,t);if(t%500===250)e.off(TOUCH_KEYS[Math.floor(t/500)%10].n);for(const n of e.tick(t,.8)){assert.ok(EXPLORE_SCALE.includes(n.n%12));assert.ok(!e.held.has(n.n));replies++;}}assert.ok(replies>2,o.id);}});
+
+import {Horizon,supports} from '../src/horizon.ts';
+test('Horizon waits for the pianist and remains quiet and below the foreground',()=>{
+ for(const profile of ORIZONS){
+  const h=new Horizon(42);h.guide(EXPLORE_SCALE);h.configure(profile,defaultConfig(profile).flags);
+  assert.deepEqual(h.tick(100),[]);
+  h.on(60,82,150);assert.deepEqual(h.tick(300),[]);
+  const first=h.tick(475,.8);assert.ok(first.length,profile.id);
+  assert.ok(first.length<=2);assert.ok(first.every(n=>n.n<=55&&n.v<=48&&n.len>=1250&&EXPLORE_SCALE.includes(n.n%12)&&supports(n.n,60)));
+  assert.deepEqual(h.tick(700,.8),[]);
+  h.off(60);assert.deepEqual(h.tick(5000,.8),[]);
+ }
+});
+test('Horizon never generates a solo after a pause or when presence is zero',()=>{
+ const h=new Horizon(7);h.guide(EXPLORE_SCALE);h.on(64,78,100);
+ assert.deepEqual(h.tick(500,0),[]);h.off(64);
+ assert.deepEqual(h.tick(3000,1),[]);
+ h.on(67,80,5000);assert.deepEqual(h.tick(5100,1),[]);
+ assert.ok(h.tick(5350,1).length>0);
+});
+test('Horizon supports every profile with sparse sustained consonant notes',()=>{
+ for(const profile of ORIZONS){
+  const h=new Horizon(21);h.guide(EXPLORE_SCALE);h.configure(profile,defaultConfig(profile).flags);
+  let attacks=0,count=0,foreground=60;
+  for(let t=0;t<30000;t+=25){
+   if(t%500===0){h.off(foreground);foreground=TOUCH_KEYS[5+Math.floor(t/500)%5].n;h.on(foreground,76,t);attacks++;}
+   for(const n of h.tick(t,.8)){assert.ok(supports(n.n,foreground));assert.ok(n.v<=48);assert.ok(n.len>=1250);count++;}
+  }
+  assert.ok(count>=3,profile.id);assert.ok(count<attacks*.6,profile.id);
+ }
+});
