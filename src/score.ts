@@ -18,7 +18,8 @@ export function cleanClip(raw:unknown):Clip|null{
  const settings=c.settings.slice(0,20000).filter(s=>s&&typeof s.t==='number'&&Number.isFinite(s.t)).map(s=>cleanSetting(s,Math.round(bounded(s.t,0,duration)))).sort((a,b)=>a.t-b.t);
  if(!settings.length||settings[0].t>0)settings.unshift(cleanSetting(settings[0],0));
  const pedals=c.pedals.slice(0,20000).filter(p=>p&&typeof p.on==='boolean'&&typeof p.t==='number'&&Number.isFinite(p.t)).map(p=>({t:Math.round(bounded(p.t,0,duration)),on:p.on})).sort((a,b)=>a.t-b.t);
- return {id:typeof c.id==='string'?c.id.slice(0,80):uid(),name:typeof c.name==='string'?c.name.trim().slice(0,60)||'Clip':'Clip',duration,notes:notes.sort((a,b)=>a.t-b.t),settings,pedals};
+ notes.sort((a,b)=>a.t-b.t);const mono=new Map<number,Note>(),canonical:Note[]=[];for(const note of notes){const prev=mono.get(note.n);if(prev&&prev.t+prev.d>note.t){prev.d=note.t-prev.t;}mono.set(note.n,note);canonical.push(note);}
+ return {id:typeof c.id==='string'?c.id.slice(0,80):uid(),name:typeof c.name==='string'?c.name.trim().slice(0,60)||'Clip':'Clip',duration,notes:canonical.filter(n=>n.d>0),settings,pedals};
 }
 export function cleanWork(raw:unknown):Work|null{if(!raw||typeof raw!=='object')return null;const r=raw as Partial<Work>;if(r.version!==1||!Array.isArray(r.clips))return null;let total=0;const clips:Clip[]=[];for(const c of r.clips.slice(0,60)){const clip=cleanClip(c);if(!clip||total+clip.duration>LIMIT_MS)break;total+=clip.duration;clips.push(clip);}return {version:1,title:typeof r.title==='string'?r.title.slice(0,80):'Étude',clips};}
 export class Take{
@@ -29,7 +30,7 @@ export class Take{
  off(n:number,now:number){const a=this.active.get(n);if(a){a.d=Math.max(1,this.time(now)-a.t);this.active.delete(n);}}
  pedal(on:boolean,now:number){if(on===this.lastPedal)return;this.lastPedal=on;this.pedals.push({t:this.time(now),on});}
  configure(morph:Morph,mix:number,now:number){const key=JSON.stringify(morph),x=Math.round(unit(mix)*1000)/1000;if(key===this.lastKey&&Math.abs(x-this.lastMix)<.0005)return;this.lastKey=key;this.lastMix=x;const t=this.time(now);if(this.settings.length<20000)this.settings.push({t,morph:{...morph},mix:x});}
- finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;return cleanClip({id:uid(),name,duration:Math.min(LIMIT_MS,Math.max(end,...this.notes.map(n=>n.t+n.d))),notes:this.notes,pedals:this.pedals,settings:this.settings});}
+ finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;return cleanClip({id:uid(),name,duration:Math.min(LIMIT_MS,this.notes.reduce((max,n)=>Math.max(max,n.t+n.d),end)),notes:this.notes,pedals:this.pedals,settings:this.settings});}
 }
 export function workDuration(w:Work){return w.clips.reduce((a,c)=>a+c.duration,0);}
 export function sequence(clips:Clip[]):Event[]{
