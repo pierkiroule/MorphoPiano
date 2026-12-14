@@ -34,7 +34,7 @@ vec3 shape(vec3 n){
  vec3 v=velvet*uForms[0]+mercury*uForms[1]+crystal*uForms[2]+obsidian*uForms[3]+bloom*uForms[4]+nebula*uForms[5];
  v=mix(n*.74,v,m);
  float ripple=sin(14.*b+5.*a-uTime*2.7)*s*s;
- v*=1.+energy*(.055+.065*m)*ripple+.07*uBass+.025*uSustain;
+ v*=1.+energy*(.055+.065*m)*ripple+.07*uBass+.025*uSustain;v+=n*m*uDensity*.045*sin(8.*a+9.*b)*s*s;
  v+=n*m*(.022+.037*uTreble)*sin(21.*a+17.*b+t)*s*s;
  return v;
 }
@@ -53,7 +53,7 @@ void main(){
  float gloss=24.*uForms[0]+125.*uForms[1]+72.*uForms[2]+36.*uForms[3]+49.*uForms[4]+12.*uForms[5];
  float diff=max(0.,dot(N,L)),fill=max(0.,dot(N,F)),rim=pow(1.-max(0.,dot(N,V)),2.7);
  vec3 R=reflect(-V,N);
- float studio=exp(-pow((R.y-.45)*5.,2.))*smoothstep(-.85,-.10,R.x)+.62*exp(-pow((R.x+.65)*7.,2.))*smoothstep(-.4,.4,R.y);
+ float sy=(R.y-.45)*5.,sx=(R.x+.65)*7.;float studio=exp(-sy*sy)*smoothstep(-.85,-.10,R.x)+.62*exp(-sx*sx)*smoothstep(-.4,.4,R.y);
  float spec=pow(max(0.,dot(N,normalize(L+V))),gloss)*1.7+pow(max(0.,dot(N,normalize(F+V))),gloss*.6)*.52;
  float grain=sin(vObject.x*83.+sin(vObject.z*49.))*sin(vObject.y*91.);
  float folds=.5+.5*sin(28.*vObject.y+7.*vObject.x);
@@ -63,7 +63,7 @@ void main(){
  color+=uLight*(spec*(.19+metal*.82)+rim*(.20+.27*uForms[2]+.29*uForms[5]));
  color+=uColor*folds*.055*uForms[0]+uLight*veins*.19*uForms[3];
  color+=uLight*.08*max(0.,dot(N,B));color*=1.+grain*.045*(uForms[0]+uForms[3]);
- color=mix(color,color*.38+uLight*rim*.23,uForms[5]*.65);
+ color=mix(color,color*.38+uLight*rim*.23,uForms[5]*.65);color=mix(vec3(.32,.33,.35)*(.55+diff*.45)+uLight*spec*.12,color,smoothstep(0.,.75,uMix));
  color+=uLight*rim*uEnergy*.14;
  // Controlled highlight rolloff, rather than a neon bloom wash.
  color=color/(1.+color*.48);
@@ -131,5 +131,6 @@ export class Sculpture{
   const breathing=1+.022*Math.sin(this.elapsed*.8)+u.uEnergy.value*.06;this.group.scale.setScalar(breathing);
   this.renderer.render(this.scene,this.camera);
  }
+ snapshot(name:string){if(this.disposed)return;this.renderer.render(this.scene,this.camera);const src=this.renderer.domElement,c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');if(!g)return;const bg=g.createRadialGradient(540,600,0,540,600,850);bg.addColorStop(0,'#1c1c20');bg.addColorStop(1,'#080809');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);const ratio=Math.min(1060/src.width,920/src.height),w=src.width*ratio,h=src.height*ratio;g.drawImage(src,(1080-w)/2,155+(920-h)/2,w,h);g.fillStyle='#ded1bb';g.font='23px system-ui';g.fillText('M O R P H O P I A N O  •°',64,82);g.fillStyle='#f6f1e8';g.font='68px Georgia';g.fillText(name.slice(0,30),64,1190);g.fillStyle='#b8ad9e';g.font='23px system-ui';g.fillText('ÉTUDE DE MATIÈRE  /  SCULPTURE SONORE',64,1240);c.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='MorphoPiano-'+name.replace(/[^a-z0-9]/gi,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);},'image/png');}
  dispose(){if(this.disposed)return;this.disposed=true;this.geometry.dispose();this.material.dispose();this.dustGeo.dispose();this.dustMat.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
