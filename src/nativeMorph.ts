@@ -1,22 +1,22 @@
 // Experimental native CLP-825 path. The player must disable Local Control
-// manually before connecting. Channels 2, 3, 4 are reserved by this session.
+// manually before connecting. Channels 2, 3, 4, 5 are reserved by this session.
 import {PianoMidi} from './midi';
 import {YAMAHA_VOICES} from './yamaha';
 import {blend,byte,transformedNotes,type Morph} from './morph';
 type Routed={channel:number;n:number};
 export class NativeMorph{
- private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private pending=new Map<number,ReturnType<typeof setTimeout>[]>();
+ private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
  private values=new Map<string,number>();private profile:Morph|null=null;private mix=.8;private sustained=false;private held=new Set<number>();private deferred=new Set<number>();
  constructor(private midi:PianoMidi){}
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
- configure(m:Morph,mix:number){const changed=!this.profile||this.profile.voice!==m.voice;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');this.voice(3,m.voice);this.voice(4,'strings');}
+ configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
-  for(const ch of [2,3,4]){this.cc(ch,7,100);this.cc(ch,10,64);}
+  for(const ch of [2,3,4,5]){this.cc(ch,7,100);this.cc(ch,10,64);}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
   this.cc(3,11,115*b.morph);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
-  this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);
+  this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);this.cc(5,11,115*b.morph);this.cc(5,74,m.brightness);this.cc(5,91,m.reverb);this.cc(5,93,m.chorus);
  }
  private start(note:Routed,v:number){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs)this.send([144+note.channel-1,note.n,Math.max(1,byte(v))]);this.refs.set(key,refs+1);}
  private end(note:Routed){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(refs<=1){this.refs.delete(key);this.send([128+note.channel-1,note.n,0]);}else this.refs.set(key,refs-1);}
@@ -26,12 +26,10 @@ export class NativeMorph{
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
   this.active.set(n,a);
   // MIDI echo is a transposed-in-time copy of the exact key, never a new melody.
-  if(m.echo>0&&m.delay>0){const list:ReturnType<typeof setTimeout>[]=[];this.pending.set(n,list);
-   for(let i=1;i<=2;i++){const t=setTimeout(()=>{if(!this.active.has(n)||this.profile!==m)return;const r={channel:3,n};if(this.refs.has('3:'+n))return;this.start(r,Math.max(1,byte(v*m.echo**i)));list.push(setTimeout(()=>this.end(r),160));},m.delay*1000*i);list.push(t);}
-  }
+  if(m.echo>0&&m.delay>0){for(let i=1;i<=2;i++){const t=setTimeout(()=>{this.echoes.delete(t);if(this.profile?.id!==m.id)return;const r={channel:5,n};this.start(r,Math.max(1,byte(v*m.echo**i)));const end=setTimeout(()=>{this.echoes.delete(end);this.end(r);},180);this.echoes.add(end);},m.delay*1000*i);this.echoes.add(t);}}
  }
  off(n:number){this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
  sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
- private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);for(const t of this.pending.get(n)??[])clearTimeout(t);this.pending.delete(n);if(a)for(const r of a)this.end(r);}
- panic(){for(const list of this.pending.values())for(const t of list)clearTimeout(t);this.pending.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
+ private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
+ panic(){for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
