@@ -1,8 +1,8 @@
 // Experimental native CLP-825 path. The player must disable Local Control
 // manually before connecting. Channels 2, 3, 4, 5 are reserved by this session.
-import {PianoMidi} from './midi';
-import {YAMAHA_VOICES} from './yamaha';
-import {blend,byte,transformedNotes,type Morph} from './morph';
+import type {PianoMidi} from './midi.ts';
+import {YAMAHA_VOICES} from './yamaha.ts';
+import {blend,byte,transformedNotes,type Morph} from './morph.ts';
 type Routed={channel:number;n:number};
 export class NativeMorph{
  private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
