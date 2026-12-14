@@ -1,42 +1,19 @@
-# Pianorizon •°
-**Quand deux horizons se rencontrent.**
+# Pianorizon •° — V0.8 Morph
 
-Une improvisation. Deux présences. Aucun chemin imposé.
+Un nouvel horizon pour chaque improvisation. Un seul pianiste, aucune improvisation autonome.
 
-## V0.5 — Les O•° du Yamaha CLP-825
-- Cliquer sur « Écouter la rencontre » : un pianiste virtuel improvise, le moteur Interweaver construit une seconde ligne en temps réel.
-- Trois comportements du pianiste virtuel : Intime, Ondulant, Vagabond, avec variations de rythme, registres, motifs et accords.
-- Régler la présence du partenaire ou activer Solo pour comparer. Nouvelle improvisation = nouvelles graines.
-- Quatre O•° : Sillage, Tresse, Ressac, Éclipse, chacun avec sa personnalité, sa palette et ses réglages persistants.
-- Tunnel 3D de membranes successives : perspective en profondeur, avance continue et ouverture pilotée par la pédale virtuelle.
-- Deux nuées filamenteuses calculées par shaders GPU, chacune animée par son flux MIDI : densité, forme des grains, opacité, vitesse et mémoire d'énergie évoluent sans changement de teinte. Les deux trajectoires se rapprochent localement lorsqu'elles jouent ensemble. Les palettes restent celles choisies par le pianiste.
-- Mode de mouvement réduit respecté ; le déplacement de caméra et le défilement s'arrêtent, mais la réactivité musicale reste présente.
-- Carrousel de quatre panneaux (trois commandes visibles), flèches et balayage. Appui long ou Personnaliser pour échanger les emplacements. Tous les interrupteurs restent actifs hors de leur panneau.
-- Les commandes musicales agissent en temps réel ; réverbération, patine filtrée et texture harmonique sont spécifiques au partenaire. Cinq palettes bichromes.
-- Le laboratoire affiche les notes et le temps de jeu simultané.
-- Piano procédural à deux couches de vélocité : cordes légèrement désaccordées, harmoniques amorties, attaque de marteau, résonance et décroissance selon le registre. Échantillons générés localement et mis en cache, panoramique par note, réverbération stéréo. Ce n'est pas un enregistrement de piano acoustique ou du Yamaha.
-- Phrasés du pianiste virtuel enrichis (rubato, motifs et accents variables, respirations). Le partenaire relâche les notes trop proches ou dissonantes lors d'une nouvelle note du pianiste.
-- Les événements note-on produisent des impulsions spatiales indépendantes sur chaque horizon. Deux rubans particulaires ouverts traversent horizontalement la scène, sans spirale. Seules les membranes concentriques avancent dans la profondeur, avec une ouverture pilotée par la pédale. Aucun changement de teinte automatique.
+## Utilisation
+- Explorer : activer le son puis jouer le clavier tactile pentatonique (multitouch et clavier AZERTY). Choisir un style et comparer le piano original à sa morphose avec le curseur ou l'oscillateur.
+- Yamaha USB : mode expérimental. CLP-825 en USB-MIDI, désactiver manuellement Local Control sur le piano avant de connecter. Choisir les ports d'entrée et de sortie du CLP-825. Le moteur matériel rejoue les notes sur les canaux 2 (original CFX), 3 (morphose), 4 (cordes), 5 (échos). Le clavier doit transmettre sur le canal 1. La pédale centrale CC66 bascule le mix. La pédale forte CC64 transmet le sustain. Réactiver Local Control après déconnexion. Ne pas utiliser d'autres apps sur ces canaux. Aucun audio Web Audio n'est ajouté au Yamaha dans ce mode.
+- Six profils : Feutré, Cinématique, Onirique, Noir, Vintage, Éthéré. Réglages mémorisés par style.
+- Les effets dépendent des possibilités du moteur Yamaha. Attaque, relâchement et EQ de l'aperçu audio ne sont pas envoyés au matériel. Le mix natif et la compatibilité des commandes restent à tester sur le CLP-825.
 
-## Architecture
-React + Vite + TypeScript + Three.js. Le pianiste virtuel émet des messages MIDI note-on/note-off. Le moteur analyse le registre, les classes de hauteur, les notes tenues, la densité et les intervalles temporels ; il sélectionne des notes compatibles et alterne tressage, écho, dérive et retrait. Les réponses se superposent au jeu, sans tour imposé.
+## Banque audio
+Salamander Grand Piano V3 — Alexander Holm, Yamaha C5 enregistré. [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). [Collection originale](https://archive.org/details/SalamanderGrandPianoV3). [Distribution MP3 Tone.js](https://github.com/Tonejs/audio/tree/master/salamander). Pianorizon sélectionne 20 hauteurs, transpose entre échantillons, façonne les enveloppes et applique des effets temps réel. Une seule couche de vélocité dans cette distribution. Vintage utilise une synthèse locale de piano électrique, Éthéré ajoute une nappe synthétique. Il ne s'agit pas d'échantillons CFX ou Bösendorfer du CLP-825.
+La compilation tente de télécharger les MP3 dans public/samples pour les servir depuis GitHub Pages. Si nécessaire, l'aperçu tente la source distante, puis une synthèse locale de secours. L'interface indique si la banque est disponible.
 
-Le module Web MIDI natif `src/midi.ts` est préparé pour une future connexion au Yamaha Clavinova ; il n'est pas activé dans cette démo. L'interface ne demande donc aucune permission MIDI. La qualité musicale, le rendu WebGL sur téléphone, les timbres matériels et la compatibilité Yamaha restent à valider. La pédale virtuelle est un contrôle continu de présence, pas une mesure de pédale matérielle.
+## Construction
+Node 24 : npm install, npm run samples, npm run dev. npm run build effectue les tests, télécharge les échantillons puis compile Vite. Déploiement GitHub Actions / Pages.
 
-## Développement
-Node 24 : `npm install`, `npm test`, `npm run dev`, `npm run build`.
-
-## Publication
-GitHub Actions → GitHub Pages. Activer Settings → Pages → Source → GitHub Actions, puis relancer le workflow.
-
-## Profil matériel CLP-825
-Source : [Yamaha CLP-825 MIDI Reference, août 2024, pp. 3-4](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf).
-Les 10 sonorités natives sont référencées dans src/yamaha.ts. Les cinq pianos sont utilisés par les O•° : Sillage (Bösendorfer), Tresse (CFX), Ressac (Stage E.Piano), Éclipse (DX E.Piano), Élan (Pop Grand). Les noms, valeurs par défaut et personnalités sont des choix créatifs de Pianorizon, non des presets Yamaha.
-Contrôles de l'alter ego : CC7 volume, CC10 panoramique, CC11 expression, CC91 réverbération, CC93 chorus, CC74 brillance. Les trois derniers sont activés via les interrupteurs du carrousel. Tous les réglages sont mémorisés par O•°. L'effet exact dépend de la voix matérielle et reste à vérifier sur le piano.
-Le module PianoMidi prépare la banque et le programme natifs et les CC sur le canal 2, sans changer la voix du clavier local. La connexion matérielle n'est toujours pas activée dans la démo autonome. Les cinq timbres Web Audio sont des approximations procédurales, et non les échantillons Yamaha. Aucune permission MIDI n'est demandée.
-
-## V0.6 — Explorer
-Deux modes utilisables sans piano connecté :
-- Explorer (par défaut) : activer le son puis jouer dix touches pentatoniques sur deux octaves. Accords multitouch, glissando, maintien, vélocité selon la position verticale et la pression disponible. Au clavier AZERTY : A Z E R T Y U I O P. Le partenaire écoute avant de répondre ; ses notes restent dans la gamme et évitent les collisions avec les notes tenues.
-- Écouter : improvisation autonome précédente, trois styles.
-La pédale virtuelle et le bouton Solo permettent de comparer jeu seul et jeu à deux, avec les cinq O•° et leurs réglages. La connexion matérielle Rencontrer reste à intégrer et tester ; aucune permission MIDI ni entrée micro n'est demandée dans cette version.
+## Documentation matériel
+[Yamaha CLP-825 MIDI Reference, août 2024](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf). Codes de banques et de programmes dans src/yamaha.ts. Les presets sont des choix créatifs Pianorizon, non des presets Yamaha.
