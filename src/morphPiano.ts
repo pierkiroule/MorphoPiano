@@ -12,6 +12,7 @@ export class MorphPiano{
  private samples=new Map<number,AudioBuffer>();private pending=new Map<number,Promise<void>>();private electric=new Map<number,AudioBuffer>();private voices=new Map<number,Voice[]>();private sustained=new Set<number>();private held=new Set<number>();private pedal=false;
  private profile=MORPHS[0];private mix=.8;private closed=false;
  get sampled(){return this.samples.size;}
+ patinaOutput(){return this.context&&this.master?{context:this.context,output:this.master}:undefined;}
  async start(progress:(done:number,total:number)=>void=()=>{}){
   const c=new AudioContext({latencyHint:'interactive'});this.context=c;await c.resume();
   const master=c.createGain();master.gain.value=.62;this.master=master;
