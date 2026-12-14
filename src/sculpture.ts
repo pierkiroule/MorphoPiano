@@ -19,12 +19,11 @@ vec3 shape(vec3 n){
  float t=uTime*.35, a=atan(n.z,n.x), b=acos(clamp(n.y,-1.,1.)), s=sin(b);
  float energy=uEnergy;float m=uMix;
  // Six distinct closed volumes; no lines, rings or template equalizer.
- float silk=1.+.22*sin(5.*a+2.6*b+1.4*sin(2.*b+t))*s*s+.095*sin(11.*b-2.*a+t);
+ float silk=1.+.22*sin(5.*a+2.6*b+1.4*sin(2.*b+t))*s*s+.095*sin(11.*b-2.*a+t)*s*s;
  vec3 velvet=vec3(n.x*1.02,n.y*1.04,n.z)*silk;
  float liquid=1.+.22*n3(n*3.4+vec3(t,-t*.7,t*.4))+.12*n3(n*6.2-t*.5);
  vec3 mercury=n*liquid;mercury.y*=1.14;
- float prism=1.+.19*cos(5.*a)*s*s+.12*cos(4.*b);
- vec3 crystal=n*prism;crystal.y*=1.38;
+ float hex=max(abs(n.x),max(abs(.5*n.x+.866*n.z),abs(.5*n.x-.866*n.z)));float prism=1./max(max(hex*1.16,abs(n.y)*.86),.83*(hex+abs(n.y)));vec3 crystal=n*prism;crystal.y*=1.16;
  float stone=1.+.20*n3(n*5.7)+.09*n3(n*11.4);
  vec3 obsidian=vec3(n.x*1.1,n.y*.95,n.z)*stone;
  float petal=pow(.5+.5*cos(7.*a+1.6*b+t*.4),2.6)*s*s;
@@ -67,7 +66,7 @@ void main(){
  color+=uLight*rim*uEnergy*.14;
  // Controlled highlight rolloff, rather than a neon bloom wash.
  color=color/(1.+color*.48);
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(color,1.-uForms[5]*uMix*.62);
  #include <colorspace_fragment>
 }
 `;
@@ -78,7 +77,7 @@ varying float vAlpha;varying float vTint;
 void main(){
  float a=seed.x*6.2831853+uTime*(.025+seed.z*.055),y=seed.y*2.-1.,s=sqrt(max(0.,1.-y*y));
  vec3 n=vec3(cos(a)*s,y,sin(a)*s);
- float ring=1.1+seed.z*.95+.15*sin(seed.x*39.+uTime*.3);
+ float ring=mix(1.1+seed.z*.95+.15*sin(seed.x*39.+uTime*.3),.25+pow(seed.z,.4)*1.62,uForms[5]);
  ring+=uMix*(uEnergy*.22+uSustain*.10)*(.4+seed.y);
  vec3 p=n*ring; p.y*=.88+.20*uForms[5];
  p+=.08*sin(p.yzx*4.+uTime*.6+seed.z*20.);
@@ -106,7 +105,7 @@ export class Sculpture{
   this.renderer.setClearColor(0x000000,0);this.renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(this.renderer.domElement);
   this.camera.position.set(0,0,5.6);this.scene.add(this.group);
   this.geometry=new THREE.SphereGeometry(1,mobile?144:220,mobile?100:156);
-  this.material=new THREE.ShaderMaterial({uniforms:this.shared,vertexShader:vertex,fragmentShader:fragment});
+  this.material=new THREE.ShaderMaterial({uniforms:this.shared,vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:true});
   const mesh=new THREE.Mesh(this.geometry,this.material);mesh.frustumCulled=false;this.group.add(mesh);
   const count=mobile?1800:5200,seeds=new Float32Array(count*3),positions=new Float32Array(count*3);let s=419;
   for(let i=0;i<seeds.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;seeds[i]=s/4294967296;}
