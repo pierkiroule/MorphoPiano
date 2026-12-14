@@ -1,3 +1,4 @@
+import {TOUCH_KEYS} from './explore.ts';
 import {effectiveSettings,type YamahaSettings,type PianoVoice} from './yamaha.ts';
 import {pianoWave,SAMPLE_RATE} from './pianoVoice.ts';
 export const STYLES=['Intime','Ondulant','Vagabond'] as const;
@@ -49,7 +50,7 @@ export class PianoSound{
   this.partnerFilter?.frequency.setTargetAtTime(Math.min(18000,Math.max(650,5200*2**((y.brightness-64)/24))),t,.13);
   this.chorusSend?.gain.setTargetAtTime(y.chorus/127*.55,t,.15);this.texture=y.chorus>0;
  }
- async start(){
+ async start(interactive=false){
   if(this.context){await this.context.resume();return;}const c=new AudioContext({latencyHint:'interactive'});this.context=c;await c.resume();
   const master=c.createGain();master.gain.value=.78;this.bus=master;
   const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=.5;
@@ -69,6 +70,7 @@ export class PianoSound{
     const delay=c.createDelay(.06);delay.delayTime.value=.018;const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=.65;depth.gain.value=.0035;lfo.connect(depth).connect(delay.delayTime);lfo.start();this.chorusOsc=lfo;const chorus=c.createGain();chorus.gain.value=0;filter.connect(delay).connect(chorus).connect(master);this.chorusSend=chorus;}}
   // Prewarm likely registers at soft velocity; the rest are generated lazily.
   for(let n=36;n<=84;n+=6)this.buffer(n,52);
+  if(interactive)for(const key of TOUCH_KEYS){this.buffer(key.n,52);this.buffer(key.n,92);}
  }
  private buffer(n:number,v:number,voice:PianoVoice='cfx'){
   const c=this.context!;const anchor=Math.round(n/3)*3,layer=v<65?52:92,key=voice+':'+anchor+':'+layer;
