@@ -1,0 +1,6 @@
+class Capture extends AudioWorkletProcessor{
+ constructor(){super();this.size=4096;this.blocks=[];this.index=0;this.channels=0;this.running=false;this.port.onmessage=e=>{if(e.data==='start'){this.index=0;this.blocks=[];this.channels=0;this.running=true;this.port.postMessage({type:'started',frame:currentFrame});}if(e.data==='stop'){this.flush();this.running=false;this.port.postMessage({type:'stopped',frame:currentFrame});}};}
+ flush(){if(!this.index)return;const data=this.blocks.map(b=>b.slice(0,this.index));this.port.postMessage({type:'pcm',data},data.map(b=>b.buffer));this.index=0;}
+ process(inputs,outputs){for(const output of outputs)for(const ch of output)ch.fill(0);if(!this.running)return true;const input=inputs[0];if(!input?.length)return true;const channels=Math.min(2,input.length);if(!this.channels){this.channels=channels;this.blocks=Array.from({length:channels},()=>new Float32Array(this.size));this.port.postMessage({type:'format',channels});}if(channels!==this.channels){this.running=false;this.port.postMessage({type:'error',message:'Format audio modifié pendant la capture.'});return true;}for(let i=0;i<input[0].length;i++){for(let c=0;c<channels;c++)this.blocks[c][this.index]=input[c][i];if(++this.index===this.size)this.flush();}return true;}
+}
+registerProcessor('morpho-capture',Capture);
