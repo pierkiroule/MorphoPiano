@@ -27,3 +27,13 @@
 @media(pointer:coarse){.piano-key kbd{display:none}}
 @media(max-width:420px){.stage-explore{height:clamp(160px,24vh,240px)}.session-modes{margin:8px auto 6px}.session-intro .primary{padding:9px 13px}.session-intro p{font-size:11px}.piano-key{min-height:57px}.touch-grid{gap:4px}}
 @media(prefers-reduced-motion:reduce){.piano-key{transition:none}}
+
+/* V0.8 — original ↔ morphose */
+.morph-app .controls{gap:12px}.morph-app .stage-explore{height:clamp(170px,30vh,330px)}.morph-app .session-intro{margin-top:0}
+.morph-mix{display:grid;gap:8px;padding:12px;border:1px solid #ffffff15;border-radius:16px;background:#ffffff03}
+.mix-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#a6b8bf}.mix-label b{color:#e2eee8;font-weight:500;font-variant-numeric:tabular-nums}
+.morph-mix input[type=range]{width:100%;accent-color:#b4d7cc}.mix-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.mix-actions button{min-height:34px;font-size:11px;padding:6px 3px}
+.morph-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.morph-presets button{min-height:36px;font-size:12px;padding:7px 5px}
+.local-check{display:flex;align-items:center;gap:8px}.local-check input{flex-shrink:0;accent-color:#b4d7cc}
+.morph-app .foot a{color:#a7c7c0;text-decoration:underline}.morph-app .editor p{font-size:12px;line-height:1.55;color:#a6b8bf;margin:0}
+@media(max-width:420px){.morph-app .stage-explore{height:clamp(160px,24vh,240px)}.morph-app .controls{gap:9px}.morph-mix{padding:10px}}
