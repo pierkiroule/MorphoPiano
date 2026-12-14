@@ -82,13 +82,13 @@ export class PianoSound{
   const b=this.buffer(n,v,lane===1?this.partnerVoice:'cfx'),t=c.currentTime,source=c.createBufferSource(),g=c.createGain(),pan=c.createStereoPanner(),id=++this.voiceSerial;
   source.buffer=b;source.playbackRate.value=2**((n-Math.round(n/3)*3)/12);source.detune.value=(lane===1&&this.texture?1.9:0)+(Math.random()-.5)*.8;
   pan.pan.value=Math.max(-.8,Math.min(.8,(lane===0?-.23:this.partnerPan)+(n-60)*.008));
-  const amp=.30*(v/127)**1.35;g.gain.setValueAtTime(amp,t);source.connect(g).connect(pan).connect(out);
+  const amp=.30*(v/127)**1.35;g.gain.setValueAtTime(lane===1?0:amp,t);if(lane===1)g.gain.linearRampToValueAtTime(amp,t+.10);source.connect(g).connect(pan).connect(out);
   const key=lane+':'+n;this.voices.set(key,{source,gain:g,pan,id});
   source.onended=()=>{if(this.voices.get(key)?.id===id)this.voices.delete(key);source.disconnect();g.disconnect();pan.disconnect();};
   source.start(t);
   if(this.voices.size>32){const first=this.voices.keys().next().value;if(first){const [l,p]=first.split(':').map(Number);this.off(l,p);}}
  }
- off(lane:number,n:number){const key=lane+':'+n,a=this.voices.get(key),c=this.context;if(!a||!c)return;this.voices.delete(key);const t=c.currentTime;try{a.gain.gain.cancelAndHoldAtTime(t);}catch{a.gain.gain.cancelScheduledValues(t);}a.gain.gain.setTargetAtTime(.0001,t,.15+Math.max(0,65-n)*.0025);try{a.source.stop(t+1.05);}catch{}}
+ off(lane:number,n:number){const key=lane+':'+n,a=this.voices.get(key),c=this.context;if(!a||!c)return;this.voices.delete(key);const t=c.currentTime;try{a.gain.gain.cancelAndHoldAtTime(t);}catch{a.gain.gain.cancelScheduledValues(t);}a.gain.gain.setTargetAtTime(.0001,t,(lane===1?.26:.15)+Math.max(0,65-n)*.0025);try{a.source.stop(t+(lane===1?1.5:1.05));}catch{}}
  stop(){for(const key of [...this.voices.keys()]){const [l,n]=key.split(':').map(Number);this.off(l,n);}}
  async close(){this.stop();const c=this.context;this.context=null;try{this.chorusOsc?.stop();}catch{}this.chorusOsc=null;this.chorusSend=null;this.panBus=[];this.bus=null;this.analyser=null;this.partnerFilter=null;this.partnerWet=null;this.cache.clear();if(c)await c.close().catch(()=>{});}
 }
