@@ -54,3 +54,7 @@ test('Horizon supports every profile with sparse sustained consonant notes',()=>
   assert.ok(count>=3,profile.id);assert.ok(count<attacks*.6,profile.id);
  }
 });
+
+import {MORPHS,blend,transformedNotes,transformedVelocity,normalizeMorph,nativeSettings} from '../src/morph.ts';
+test('six distinct morph signatures only derive from user notes',()=>{assert.equal(MORPHS.length,6);assert.equal(new Set(MORPHS.map(m=>m.id)).size,6);for(const m of MORPHS)for(const n of [21,48,60,96,108]){const notes=transformedNotes(n,90,m);assert.equal(notes[0].n,n);assert.ok(notes.length<=2);assert.ok(notes.every(x=>x.n>=21&&x.n<=108&&x.v>=1&&x.v<=127&&Math.abs(x.n-n)%12===0));}assert.equal(transformedNotes(60,80,MORPHS[1])[1].n,72);assert.equal(transformedNotes(60,80,MORPHS[3])[1].n,48);assert.ok(transformedVelocity(90,MORPHS[0])<90);});
+test('mix is continuous and safely bounded; native control values remain valid',()=>{for(const t of [0,.25,.5,.75,1]){const x=blend(t);assert.ok(Math.abs(x.original*x.original+x.morph*x.morph-1)<1e-10);for(const m of MORPHS){const s=nativeSettings(m,t);assert.ok(s.expression>=0&&s.expression<=127);}}assert.equal(blend(0).original,1);assert.equal(blend(1).morph,1);assert.equal(nativeSettings(MORPHS[0],0).expression,0);assert.equal(normalizeMorph(MORPHS[0],{brightness:999,echo:10}).brightness,127);});
