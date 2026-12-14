@@ -23,14 +23,14 @@ export function cleanClip(raw:unknown):Clip|null{
 }
 export function cleanWork(raw:unknown):Work|null{if(!raw||typeof raw!=='object')return null;const r=raw as Partial<Work>;if(r.version!==1||!Array.isArray(r.clips))return null;let total=0;const clips:Clip[]=[];for(const c of r.clips.slice(0,60)){const clip=cleanClip(c);if(!clip||total+clip.duration>LIMIT_MS)break;total+=clip.duration;clips.push(clip);}return {version:1,title:typeof r.title==='string'?r.title.slice(0,80):'Étude',clips};}
 export class Take{
- private start:number;private active=new Map<number,Note>();private notes:Note[]=[];private pedals:Pedal[]=[];private settings:Setting[]=[];private lastKey='';private lastMix=-1;private lastPedal=false;private elapsedMax=0;
- constructor(morph:Morph,mix:number,now:number){this.start=now;this.configure(morph,mix,now);}
- private time(now:number){const t=Math.round(bounded(now-this.start,0,LIMIT_MS));this.elapsedMax=Math.max(this.elapsedMax,t);return t;}
- on(n:number,v:number,now:number){const t=this.time(now);if(t>=LIMIT_MS||this.notes.length>=20000)return;this.off(n,now);const a={id:uid(),n,v,t,d:1};this.active.set(n,a);this.notes.push(a);}
+ private start:number;private active=new Map<number,Note>();private notes:Note[]=[];private pedals:Pedal[]=[];private settings:Setting[]=[];private lastKey='';private lastMix=-1;private lastPedal=false;private elapsedMax=0;private limit:number;
+ constructor(morph:Morph,mix:number,now:number,limit=LIMIT_MS){this.start=now;this.limit=Math.max(1,Math.min(LIMIT_MS,Math.floor(limit)));this.configure(morph,mix,now);}
+ private time(now:number){const t=Math.round(bounded(now-this.start,0,this.limit));this.elapsedMax=Math.max(this.elapsedMax,t);return t;}
+ on(n:number,v:number,now:number){const t=this.time(now);if(t>=this.limit||this.notes.length>=20000)return;this.off(n,now);const a={id:uid(),n,v,t,d:1};this.active.set(n,a);this.notes.push(a);}
  off(n:number,now:number){const a=this.active.get(n);if(a){a.d=Math.max(1,this.time(now)-a.t);this.active.delete(n);}}
  pedal(on:boolean,now:number){if(on===this.lastPedal)return;this.lastPedal=on;this.pedals.push({t:this.time(now),on});}
  configure(morph:Morph,mix:number,now:number){const key=JSON.stringify(morph),x=Math.round(unit(mix)*1000)/1000;if(key===this.lastKey&&Math.abs(x-this.lastMix)<.0005)return;this.lastKey=key;this.lastMix=x;const t=this.time(now);if(this.settings.length<20000)this.settings.push({t,morph:{...morph},mix:x});}
- finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;return cleanClip({id:uid(),name,duration:Math.min(LIMIT_MS,this.notes.reduce((max,n)=>Math.max(max,n.t+n.d),end)),notes:this.notes,pedals:this.pedals,settings:this.settings});}
+ finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;const last=Math.max(this.notes.reduce((max,n)=>Math.max(max,n.t+n.d),1),this.pedals.reduce((max,p)=>Math.max(max,p.t),0));const duration=Math.min(this.limit,end,last+500);return cleanClip({id:uid(),name,duration,notes:this.notes,pedals:this.pedals.filter(p=>p.t<=duration),settings:this.settings.filter(s=>s.t<=duration)});}
 }
 export function workDuration(w:Work){return w.clips.reduce((a,c)=>a+c.duration,0);}
 export function sequence(clips:Clip[]):Event[]{
