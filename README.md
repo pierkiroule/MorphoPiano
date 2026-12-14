@@ -34,3 +34,9 @@ Source : [Yamaha CLP-825 MIDI Reference, août 2024, pp. 3-4](https://jp.yamaha.
 Les 10 sonorités natives sont référencées dans src/yamaha.ts. Les cinq pianos sont utilisés par les O•° : Sillage (Bösendorfer), Tresse (CFX), Ressac (Stage E.Piano), Éclipse (DX E.Piano), Élan (Pop Grand). Les noms, valeurs par défaut et personnalités sont des choix créatifs de Pianorizon, non des presets Yamaha.
 Contrôles de l'alter ego : CC7 volume, CC10 panoramique, CC11 expression, CC91 réverbération, CC93 chorus, CC74 brillance. Les trois derniers sont activés via les interrupteurs du carrousel. Tous les réglages sont mémorisés par O•°. L'effet exact dépend de la voix matérielle et reste à vérifier sur le piano.
 Le module PianoMidi prépare la banque et le programme natifs et les CC sur le canal 2, sans changer la voix du clavier local. La connexion matérielle n'est toujours pas activée dans la démo autonome. Les cinq timbres Web Audio sont des approximations procédurales, et non les échantillons Yamaha. Aucune permission MIDI n'est demandée.
+
+## V0.6 — Explorer
+Deux modes utilisables sans piano connecté :
+- Explorer (par défaut) : activer le son puis jouer dix touches pentatoniques sur deux octaves. Accords multitouch, glissando, maintien, vélocité selon la position verticale et la pression disponible. Au clavier AZERTY : A Z E R T Y U I O P. Le partenaire écoute avant de répondre ; ses notes restent dans la gamme et évitent les collisions avec les notes tenues.
+- Écouter : improvisation autonome précédente, trois styles.
+La pédale virtuelle et le bouton Solo permettent de comparer jeu seul et jeu à deux, avec les cinq O•° et leurs réglages. La connexion matérielle Rencontrer reste à intégrer et tester ; aucune permission MIDI ni entrée micro n'est demandée dans cette version.
