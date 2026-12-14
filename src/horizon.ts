@@ -73,7 +73,7 @@ export class Horizon{
   const v=Math.round(bound(avg*character.gain*(1-.18*busy),23,48));
   const len=Math.round(bound(character.length*(.90+.20*this.random())*(f.retrait?.85:1),1250,3500));
   const out:Reply[]=[{n,v,len,delay:0}];
-  if((f.harmonies||f.octaves||character.voices===2)&&presence>.5&&busy<.8){
+  if((f.harmonies||f.octaves)&&presence>.5&&busy<.8){
    const companion=options.find(x=>x.n!==n&&Math.abs(x.n-n)>=5&&Math.abs(x.n-n)<=16&&(f.octaves?Math.abs(x.n-n)===12:[0,3,4,5,7,8,9].includes(pc(x.n-n))));
    if(companion)out.push({n:companion.n,v:Math.max(16,Math.round(v*.65)),len:Math.round(len*.94),delay:0});
   }
