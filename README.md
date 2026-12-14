@@ -1,4 +1,4 @@
-# Pianorizon •° — V0.8 Morph
+# Pianorizon •° — V0.9 Patine
 
 Un nouvel horizon pour chaque improvisation. Un seul pianiste, aucune improvisation autonome.
 
@@ -17,3 +17,6 @@ Node 24 : npm install, npm run samples, npm run dev. npm run build effectue les 
 
 ## Documentation matériel
 [Yamaha CLP-825 MIDI Reference, août 2024](https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf). Codes de banques et de programmes dans src/yamaha.ts. Les presets sont des choix créatifs Pianorizon, non des presets Yamaha.
+
+## Patine•°
+Sélectionner Pluie, Vinyle, Océan, Feu, Aube ou une URL HTTPS directe vers un fichier audio (CORS, taille limitée à 12 Mo). Les textures sont recoupées à 60 s au maximum après décodage, fondues à la jonction et normalisées. Vinyle est une synthèse locale originale, les quatre autres sources sont distribuées avec leurs crédits par [moonseal](https://github.com/twtrubiks/moonseal/blob/main/public/audio/README.md) (voir public/textures/ATTRIBUTION.txt produit lors du build). Mode réactif : une note ouvre progressivement l'enveloppe, puis la texture se résorbe. Mode continu : boucle discrète. Dans les deux cas, son intensité suit le mix Original/Morphose ; les paramètres sont mémorisés par O•°. En Explorer, la texture traverse le master et son limiteur. En Yamaha USB, une sortie audio logicielle distincte est utilisée, éventuellement le CLP-825 en USB Audio selon le routage système. MIDI seul ne transporte pas la texture. Les liens personnels sont chargés directement par le navigateur, sans proxy ; fournir uniquement des fichiers que l'on a le droit d'utiliser.
