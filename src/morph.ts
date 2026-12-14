@@ -1,0 +1,23 @@
+// Pianorizon V0.8 — deterministic transformations of the player's own notes.
+export type Voice='cfx'|'bosendorfer'|'pop'|'stage'|'dx';
+export type Morph={id:string;name:string;description:string;voice:Voice;palette:number;brightness:number;reverb:number;chorus:number;attack:number;release:number;velocity:number;delay:number;echo:number;octave:number;strings:number;warmth:number};
+export const MORPHS:Morph[]=[
+ {id:'felt',name:'Feutré',description:'Doux, intime, néoclassique',voice:'bosendorfer',palette:0,brightness:37,reverb:28,chorus:0,attack:.035,release:.42,velocity:.73,delay:0,echo:0,octave:0,strings:0,warmth:2.5},
+ {id:'cinema',name:'Cinématique',description:'Ample, profond, orchestral',voice:'cfx',palette:1,brightness:72,reverb:86,chorus:5,attack:.006,release:.8,velocity:.96,delay:0,echo:0,octave:.19,strings:0,warmth:1.6},
+ {id:'dream',name:'Onirique',description:'Des échos dans un espace flottant',voice:'cfx',palette:2,brightness:49,reverb:76,chorus:38,attack:.025,release:.7,velocity:.84,delay:.39,echo:.31,octave:0,strings:0,warmth:0},
+ {id:'noir',name:'Noir',description:'Sombre, profond, mélancolique',voice:'bosendorfer',palette:3,brightness:29,reverb:42,chorus:0,attack:.012,release:.62,velocity:.82,delay:0,echo:0,octave:-.25,strings:0,warmth:4},
+ {id:'vintage',name:'Vintage',description:'Piano électrique, chaleur analogique',voice:'stage',palette:4,brightness:57,reverb:22,chorus:53,attack:.005,release:.26,velocity:.82,delay:0,echo:0,octave:0,strings:0,warmth:3.4},
+ {id:'ether',name:'Éthéré',description:'Piano suspendu dans une nappe aérienne',voice:'cfx',palette:2,brightness:55,reverb:96,chorus:18,attack:.021,release:1.1,velocity:.86,delay:.48,echo:.12,octave:0,strings:.28,warmth:0}
+];
+export const unit=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
+export const byte=(x:number)=>Math.round(Math.max(0,Math.min(127,x)));
+export function transformedVelocity(v:number,m:Morph){return Math.max(1,byte(24+(Math.max(1,Math.min(127,v))-24)*m.velocity));}
+export function transformedNotes(n:number,v:number,m:Morph){
+ const notes=[{n,v:transformedVelocity(v,m),gain:1}];
+ if(m.octave){const shifted=n+(m.octave<0?-12:12);if(shifted>=21&&shifted<=108)notes.push({n:shifted,v:Math.max(1,byte(v*Math.abs(m.octave))),gain:Math.abs(m.octave)});}
+ return notes;
+}
+export function blend(x:number){const t=unit(x);return {original:Math.cos(t*Math.PI/2),morph:Math.sin(t*Math.PI/2)};}
+// Native MIDI mapping only. Software delay / octave / pad are generated separately.
+export function nativeSettings(m:Morph,mix:number){return {voice:m.voice,volume:100,pan:64,expression:byte(110*blend(mix).morph),reverb:byte(m.reverb),chorus:byte(m.chorus),brightness:byte(m.brightness)};}
+export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(['cfx','bosendorfer','pop','stage','dx'].includes(r.voice??''))m.voice=r.voice!;return m;}
