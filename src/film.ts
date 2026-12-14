@@ -26,8 +26,8 @@ export async function renderFilm(pcm:PCM,clips:Clip[],title:string,signal:AbortS
    while(cursor<events.length&&events[cursor].t<=elapsed){const e=events[cursor++];if(e.kind==='setting'){morph=e.morph;mix=e.mix;}else if(e.kind==='on'){held.add(e.n);sculpture!.note(e.n,e.v);pulse.energy=Math.min(1,pulse.energy+e.v/127*.45);}else if(e.kind==='off')held.delete(e.n);else if(e.kind==='pedal')sculpture!.sustain(e.on);else if(e.kind==='boundary'){held.clear();sculpture!.sustain(false);}}
    pulse.energy*=Math.exp(-dt*1.25);const ix=Math.max(0,MORPHS.findIndex(m=>m.id===morph.id));sculpture!.draw(t,pulse,mix,ix,0,held.size);
    g!.fillStyle=gradient;g!.fillRect(0,0,W,H);g!.drawImage(sculpture!.renderer.domElement,0,(H-W)/2-45*scale,W,W);
-   g!.fillStyle='#d9cbb5';g!.font=(25*scale)+'px system-ui';g!.fillText('M O R P H O P I A N O  •°',64*scale,112*scale);
-   g!.fillStyle='#eee8df';g!.font=(65*scale)+'px Georgia';g!.fillText(title.slice(0,36),64*scale,H-200*scale,W-128*scale);g!.fillStyle=ATELIER[ix].color;g!.font=(23*scale)+'px system-ui';g!.fillText('ÉDITION  /  '+ATELIER[ix].name.toUpperCase(),64*scale,H-138*scale);
+   g!.fillStyle='#d9cbb5';g!.font=(25*scale)+'px system-ui';g!.fillText('pianOrizon•°',64*scale,112*scale);
+   g!.fillStyle='#eee8df';g!.font=(65*scale)+'px Georgia';g!.fillText(title.slice(0,36),64*scale,H-200*scale,W-128*scale);g!.fillStyle=ATELIER[ix].color;g!.font=(23*scale)+'px system-ui';g!.fillText('O•°  /  '+ATELIER[ix].name.toUpperCase(),64*scale,H-138*scale);
   }
   frame(0);const chunks:Blob[]=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:small?4500000:7500000,audioBitsPerSecond:256000});
   const result=new Promise<Blob>((resolve,reject)=>{recorder!.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder!.onerror=()=>reject(Error('Encodage vidéo interrompu.'));recorder!.onstop=()=>resolve(new Blob(chunks,{type:recorder!.mimeType}));});
