@@ -47,3 +47,4 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .usb-audio-ready{display:grid;gap:5px;border:1px solid #ffffff16;padding:10px 14px;border-radius:10px}.usb-audio-ready span,.pedal-hint{font-size:11px;color:#a6b0aa}.usb-audio-ready strong{font-size:13px;font-weight:550}
 .pedal-hint{text-align:center;line-height:1.5}
 @media(max-width:420px){.usb-session{padding:12px;gap:10px}.usb-top{gap:8px}.usb-top .primary{padding:9px 14px}.usb-top h2{font-size:21px}.usb-top p{font-size:11px}.usb-ports{grid-template-columns:1fr}}
+.atelier-app .work-nav{grid-template-columns:repeat(3,minmax(0,1fr))}

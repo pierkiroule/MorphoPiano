@@ -6,8 +6,8 @@ export const ATELIER=[
  {name:'Ressac',edition:'02',material:'Marée',color:'#9ac9dc',light:'#e5faff'},
  {name:'Prisme',edition:'03',material:'Strates',color:'#c3a9ed',light:'#f6e5ff'},
  {name:'Éclipse',edition:'04',material:'Rémanence',color:'#e3ae74',light:'#ffddaf'},
- {name:'Bloom',edition:'05',material:'Pulsation',color:'#e5a099',light:'#ffe5dc'},
- {name:'Nebula',edition:'06',material:'Halo',color:'#a9b9f1',light:'#e1e9ff'}
+ {name:'Floraison',edition:'05',material:'Pulsation',color:'#e5a099',light:'#ffe5dc'},
+ {name:'Sillage',edition:'06',material:'Halo',color:'#a9b9f1',light:'#e1e9ff'}
 ] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 type Ripple={x:number;power:number;age:number};
@@ -40,3 +40,4 @@ export class Sunset{
  snapshot(name:string){this.canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='pianOrizon-'+name.replace(/[^\p{L}\p{N}-]/gu,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);});}
  dispose(){this.canvas.remove();}
 }
+

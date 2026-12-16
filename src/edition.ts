@@ -29,9 +29,8 @@ export async function captureEdition(id:string,replay:()=>Promise<void>,signal:A
   stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
   if(signal.aborted)throw new DOMException('Interrompu','AbortError');
   const track=stream.getAudioTracks()[0];if(!track||track.getSettings().deviceId&&track.getSettings().deviceId!==id)throw Error('Entrée audio différente de celle choisie.');
-  track.addEventListener('ended',closed,{once:true});source=c.createMediaStreamSource(stream);node=new AudioWorkletNode(c,'morpho-capture',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCountMode:'max'});source.connect(node);
-  // Worklet itself only emits zero samples. Additional zero gain keeps capture strictly silent.
-  const mute=c.createGain();mute.gain.value=0;node.connect(mute).connect(c.destination);
+  track.addEventListener('ended',closed,{once:true});source=c.createMediaStreamSource(stream);node=new AudioWorkletNode(c,'morpho-capture',{numberOfInputs:1,numberOfOutputs:0,channelCountMode:'max'});source.connect(node);
+  // Terminal capture sink. There is no physical output or monitor path.
   let ack:(()=>void)|null=null;
   node.port.onmessage=e=>{const m=e.data;if(m.type==='format'){n=m.channels;}else if(m.type==='pcm'){if(frames+m.data[0].length>c.sampleRate*190){failure=Error('Limite de capture atteinte.');return;}frames+=m.data[0].length;blocks.push(m.data);}else if(m.type==='error'){failure=Error(m.message);}else if(m.type==='started'||m.type==='stopped'){ack?.();ack=null;}};
   const command=(name:string)=>new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>{ack=null;reject(Error('Collecteur audio sans réponse.'));},3000);ack=()=>{clearTimeout(timeout);resolve();};node!.port.postMessage(name);});
