@@ -10,7 +10,7 @@ export const ATELIER=[
  {name:'Sillage',edition:'06',material:'Halo',color:'#a9b9f1',light:'#e1e9ff'}
 ] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
-type Ripple={x:number;power:number;age:number};
+type Ripple={reply?:boolean;x:number;power:number;age:number};
 const tint=(a:string,b:string,t:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
 export function orizonColor(m:Morph,i:number){return tint(ATELIER[m.family??i].color,ATELIER[m.family2??m.family??i].color,m.visualBlend??0);}
 export class Sunset{
@@ -18,6 +18,7 @@ export class Sunset{
  constructor(host:HTMLElement){const ctx=this.canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponible');this.ctx=ctx;this.canvas.setAttribute('aria-hidden','true');host.appendChild(this.canvas);}
  resize(w:number,h:number,dpr=Math.min(window.devicePixelRatio||1,2)){this.w=Math.max(1,w);this.h=Math.max(1,h);this.canvas.width=Math.round(this.w*dpr);this.canvas.height=Math.round(this.h*dpr);this.canvas.style.width=this.w+'px';this.canvas.style.height=this.h+'px';this.ctx.setTransform(dpr,0,0,dpr,0,0);}
  note(n:number,v:number){this.energy=clamp(this.energy+.25*v/127);this.ripples.push({x:clamp((n-21)/87),power:v/127,age:0});if(this.ripples.length>48)this.ripples.shift();}
+ response(n:number,v:number){this.ripples.push({x:clamp((n-21)/87),power:clamp(v/48),age:0,reply:true});if(this.ripples.length>48)this.ripples.shift();}
  sustain(on:boolean){this.pedal=on?1:0;}
  resetNotes(){this.pedal=0;this.energy=0;this.ripples=[];}
  draw(t:number,p:Pulse,mix:number,profile:number,audio:number,held:number,m?:Morph){
@@ -29,7 +30,7 @@ export class Sunset{
   g.clearRect(0,0,w,h);g.fillStyle='#0c0d12';g.fillRect(0,0,w,h);const y=h*.55;
   const glow=g.createRadialGradient(w/2,y,0,w/2,y,Math.max(w*.65,h*.65));glow.addColorStop(0,color+'30');glow.addColorStop(.48,color+'0b');glow.addColorStop(1,'#0c0d1200');g.fillStyle=glow;g.fillRect(0,0,w,h);
   // Perspective projection of a rotating shell. No texture maps or light model.
-  const R=Math.min(w,h)*.237,pi=Math.PI,T=2*pi,sin=Math.sin,cos=Math.cos;
+  const R=Math.min(w,h)*.26,pi=Math.PI,T=2*pi,sin=Math.sin,cos=Math.cos;
   const motion=this.reduced?0:1,beat=e*motion,fade=1-o;
   const yaw=q*.096+family*.65,tilt=.22+motion*(.12*sin(q*.24)+.17*o);
   const ct=cos(tilt),st=sin(tilt),zoom=1+motion*(.028*sin(q*.28)+o*.09);
@@ -58,7 +59,7 @@ export class Sunset{
    }
   }
   if(fade>.002){
-   const strands=w<550?23:34,steps=family===2?18:84;
+   const strands=[32,26,16,30,31,20][family],steps=family===2?10:84;
    const spread=o*o*Math.max(0,w*.42-radius);
    const twirl=[.12,.5,.08,.04,.32,.6][family];
    for(let j=0;j<strands;j++){
@@ -69,7 +70,14 @@ export class Sunset{
      const lon=a0+twirl*sin(lat*3+phase)+.12*beat*lat;
      const swell=sin(lobes*lon+phase+lat*3)*ring;
      const r=1+swell*(.025+beat*.105)+.08*beat*cos(a*5-phase)*Math.exp(-5*Math.abs(lat+pitch*2-1));
-     const X=r*ring*cos(lon),Z=r*ring*sin(lon),Y=r*lat;
+     let X=r*ring*cos(lon),Z=r*ring*sin(lon),Y=r*lat;
+     const band=j/(strands-1);
+     if(family===1){const turn=a+phase*.23;X=cos(turn)*(1.12-.2*band);Y=(band-.5)*1.6+.21*sin(turn*3+band*6-phase);Z=sin(turn)*(.75+.25*band);}
+     if(family===2){X*=1.1;Y*=1.12;}
+     if(family===3){const orbit=.82+.4*band;X=orbit*cos(a);Y=orbit*sin(a);Z=.38*sin(2*a+band*4+phase);Y+=.22*X;}
+     if(family===4){const petal=1+.22*cos(a*5+phase+band*3);X=cos(a+band*.6)*petal*(.32+.68*band);Y=sin(a+band*.6)*petal*(.32+.68*band);Z=sin(5*a+phase)*.36;}
+     if(family===5){X=cos(a+band*1.3);Y=.82*sin(a*2+phase*.4+band);Z=sin(a+band*1.3);}
+
      const depth=Y*st+Z*ct,scale=4.8/(4.8-depth);
      const xx=cx+X*scale*(radius+spread),yy=cy+(Y*ct-Z*st)*scale*radius*fade+R*.08*o*sin(X*7+phase)*fade;
      if(i)g.lineTo(xx,yy);else g.moveTo(xx,yy);
@@ -93,6 +101,12 @@ export class Sunset{
    const power=r.power*Math.exp(-r.age*1.6)*motion;
    if(power<.02)continue;
    const xx=w*(.08+.84*r.x);
+   if(r.reply){
+    const lift=R*(.08+.64*r.age),reach=R*(.14+r.age*.58);
+    halo(xx,y-lift,reach,reach*.54,power*.85);
+    g.strokeStyle=light;g.globalAlpha=power*.82;g.lineWidth=.9;g.beginPath();
+    for(let k=0;k<=48;k++){const a=k*T/48,px=xx+cos(a)*reach,py=y-lift+sin(a)*reach*.28; k?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();continue;
+   }
    halo(xx,y,R*(.17+r.age*.25),R*.12,power*.76);
    g.fillStyle=light;
    for(let j=0;j<14;j++){
@@ -103,7 +117,9 @@ export class Sunset{
   g.restore();
   const lines=[5,4,6,3,5,7][family],speed=[.5,1.1,.65,.25,1.4,.4][family],amp=Math.min(h*.18,36+e*50)*(.12+e*.88)*o;
   function shape(k:number,u:number,j:number){const ph=q*speed+j*.45;switch(k){case 0:return Math.sin(u*11+ph)*.6+Math.sin(u*23-ph*.5)*.22;case 1:return Math.sin(u*24-ph*1.6)*.65+Math.sin(u*9+ph)*.35;case 2:return Math.sin(u*18+ph)*Math.cos(u*8-ph*.4);case 3:return Math.sin(u*7+ph)*.5+Math.sin(u*39-ph)*.12;case 4:return Math.sin(u*19+ph)*(.5+.5*Math.sin(u*8+ph));default:return Math.sin(u*9+ph)*.55+Math.sin(u*29-ph*.7)*.32;}}
-  for(let j=0;j<lines;j++){g.beginPath();for(let i=0;i<=160;i++){const u=i/160,x=u*w,env=Math.pow(Math.sin(Math.PI*u),.65);let wave=shape(family,u,j)*(1-blend)+shape(other,u,j)*blend;for(const r of this.reduced?[]:this.ripples){const d=Math.abs(u-r.x),front=r.age*.18;wave+=Math.sin((d-front)*47)*Math.exp(-Math.abs(d-front)*18-r.age*.8)*r.power*.18;}
+  const fronts=new Float32Array(161);
+  if(!this.reduced)for(const r of this.ripples){const f=r.age*.18,weight=r.power*.18*Math.exp(-r.age*.8);for(let i=0;i<=160;i++){const d=Math.abs(i/160-r.x)-f;fronts[i]+=sin(d*47)*Math.exp(-Math.abs(d)*18)*weight;}}
+  for(let j=0;j<lines;j++){g.beginPath();for(let i=0;i<=160;i++){const u=i/160,x=u*w,env=Math.pow(Math.sin(Math.PI*u),.65);let wave=shape(family,u,j)*(1-blend)+shape(other,u,j)*blend;wave+=fronts[i];
    const yy=y+(j-(lines-1)/2)*(2+o*3)+wave*amp*env*(1-j/lines*.6);i?g.lineTo(x,yy):g.moveTo(x,yy);}
    g.strokeStyle=color;g.globalAlpha=(.15+o*.85)*(j===Math.floor(lines/2)?.92:.18+e*.22);g.lineWidth=j===Math.floor(lines/2)?1.6:.65;g.shadowColor=color;g.shadowBlur=8*e*o;g.stroke();}
   g.globalAlpha=1;g.shadowBlur=0;const haze=g.createLinearGradient(0,y,0,y+h*.28);haze.addColorStop(0,color+'15');haze.addColorStop(1,color+'00');g.fillStyle=haze;g.globalAlpha=o;g.fillRect(0,y,w,h*.28);g.globalAlpha=1;

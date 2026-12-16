@@ -7,13 +7,15 @@ export class NativeMorph{
  private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
  private values=new Map<string,number>();private profile:Morph|null=null;private mix=.8;private sustained=false;private held=new Set<number>();private deferred=new Set<number>();
  private midi:PianoMidi;private noteCount=0;
- constructor(midi:PianoMidi){this.midi=midi;}
+ private response?:(n:number,v:number)=>void;
+ constructor(midi:PianoMidi,response?:(n:number,v:number)=>void){this.midi=midi;this.response=response;}
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
  configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,7,90);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
-  if(m.color){this.cc(7,91,15+mix*85);this.cc(7,10,m.id==='dream'?77:64);this.cc(7,11,100*b.morph*this.envelope);this.cc(7,74,45+mix*36);}
+  if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19} as Record<string,number>)[m.id]??60;
+   this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,11,100*b.morph*this.envelope);this.cc(7,74,45+mix*36);}
 
   for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
@@ -21,34 +23,35 @@ export class NativeMorph{
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);this.cc(5,11,115*b.morph);this.cc(5,74,m.brightness);this.cc(5,91,m.reverb);this.cc(5,93,m.chorus);
  }
  private keys=new Map<number,{at:number;v:number}>();
- private phrase=0;private lastAttack=-Infinity;private gap=Infinity;private envelope=1;
+ private phrase=0;private lastAttack=-Infinity;private gap=Infinity;private density=0;private groupStart=-Infinity;private accent=0;private envelope=1;
  private solo:Routed|null=null;private chord=new Set<number>();private top=0;
  private later(ms:number,f:()=>void){const t=setTimeout(()=>{this.echoes.delete(t);f();},ms);this.echoes.add(t);}
  private spark(n:number,v:number,ms:number){if(n<21||n>108||this.mix<.03)return;const r={channel:7,n};this.start(r,v);this.later(ms,()=>this.end(r));}
  private endSolo(){if(this.solo)this.end(this.solo);this.solo=null;this.envelope=1;}
  private gesture(n:number,v:number,m:Morph,a:Routed[]){
-  const at=performance.now(),key={at,v};this.keys.set(n,key);this.gap=at-this.lastAttack;this.lastAttack=at;
+  const at=performance.now(),key={at,v};this.keys.set(n,key);this.gap=at-this.lastAttack;this.lastAttack=at;this.density=this.density*Math.exp(-this.gap/420)+1;
   const token=++this.phrase;
-  if(this.gap>45){this.chord=new Set(this.held);this.top=n;}
+  if(at-this.groupStart>45){this.groupStart=at;this.chord=new Set(this.held);this.top=n;this.accent=v;}else if(n>=this.top)this.accent=v;
   this.chord.add(n);this.top=Math.max(n,this.top);
-  if(m.id==='felt'&&n>=48&&n<=84&&v<78){const r={channel:7,n};this.start(r,v*.9*(1-v/85));a.push(r);}
+  if(m.id==='felt'&&n>=48&&n<=84&&v<78){const r={channel:7,n};this.start(r,v*.94*Math.min(1,(78-v)/32));a.push(r);}
   if(m.id==='cinema'&&n>=48){
-   const fifth=[...this.chord].some(k=>(k-n+120)%12===7);
-   this.later(360,()=>{if(token===this.phrase)this.spark(n+(this.mix>.45?(fifth?7:12):0),v*.38,280);});
-   this.later(820,()=>{if(token===this.phrase&&this.mix>.75)this.spark(n+12,v*.2,240);});
+   const fifth=[...this.chord].some(k=>(k-n+120)%12===7)&&![...this.chord].some(k=>[6,8].includes((k-n+120)%12));
+   const space=Math.min(1,4/this.density);
+   this.later(360,()=>{if(token===this.phrase)this.spark(n+(this.mix>.45?(fifth?7:12):0),v*.46*space,280);});
+   this.later(820,()=>{if(token===this.phrase&&this.mix>.75)this.spark(n+12,v*.28*space,240);});
   }
-  if(m.id==='dream')this.later(75,()=>{if(token===this.phrase){const k=this.top,w=this.keys.get(k)?.v??(k===n?v:0);if(w>=75)this.spark(k+(this.mix>.45?12:0),w*.46,105);}});
+  if(m.id==='dream')this.later(75,()=>{if(token===this.phrase){const k=this.top,w=this.accent;if(w>=75)this.spark(k+(this.mix>.45&&k<=96?12:0),w*.52*Math.min(1,5/this.density),105);}});
   const bass=m.id==='noir'&&n<=55;
-  if(bass)this.endSolo();
+  if(bass&&this.solo&&n<this.owner)this.endSolo();
   if(bass||m.id==='vintage')this.later(bass?500:1400-800*this.mix,()=>{
    if(this.keys.get(n)!==key||this.solo||this.mix<.03||(bass&&[...this.held].some(k=>k<n)))return;
    const r={channel:7,n:bass&&n>=44&&this.mix>.78?n-12:n};this.solo=r;this.owner=n;
    this.envelope=0;this.cc(7,11,0);this.start(r,v*.78);
-   for(let j=1;j<=20;j++)this.later(j*35,()=>{if(this.solo===r){this.envelope=j/20;this.cc(7,11,100*blend(this.mix).morph*this.envelope);}});
+   for(let j=1;j<=20;j++)this.later(j*35,()=>{if(this.solo===r){this.envelope=.5-.5*Math.cos(Math.PI*j/20);this.cc(7,11,100*blend(this.mix).morph*this.envelope);}});
   });
  }
  private owner=-1;
- private start(note:Routed,v:number){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs)this.send([144+note.channel-1,note.n,Math.max(1,byte(v))]);this.refs.set(key,refs+1);}
+ private start(note:Routed,v:number){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs&&this.send([144+note.channel-1,note.n,Math.max(1,byte(v))])&&note.channel===7&&this.mix>.02)this.response?.(note.n,v*this.mix);this.refs.set(key,refs+1);}
  private end(note:Routed){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(refs<=1){this.refs.delete(key);this.send([128+note.channel-1,note.n,0]);}else this.refs.set(key,refs-1);}
  on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;if(this.solo&&this.owner===n)this.endSolo();this.release(n);this.held.add(n);if(m.drift){const d=Math.sin(++this.noteCount*.31)*m.drift*25;for(const ch of [3,4,5,6])this.cc(ch,10,64+48*(m.pan??0)+d);}
   const a:Routed[]=[{channel:2,n}];this.start(a[0],v);
@@ -64,6 +67,6 @@ export class NativeMorph{
  this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
  sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4,6])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
- panic(){this.keys.clear();this.chord.clear();this.lastAttack=-Infinity;this.solo=null;this.envelope=1;this.phrase++;this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6,7]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
+ panic(){this.keys.clear();this.chord.clear();this.lastAttack=-Infinity;this.groupStart=-Infinity;this.density=0;this.solo=null;this.envelope=1;this.phrase++;this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6,7]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
 

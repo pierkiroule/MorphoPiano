@@ -64,7 +64,7 @@ function App(){
  }
  async function bind(m:PianoMidi,inId:string,outId:string){if(connecting.current||transport.current||m!==midi.current)return;connecting.current=true;setLoading(true);const g=generation.current;try{
   await m.bind(inId,outId,3);if(g!==generation.current||m!==midi.current)return;
-  const n=new NativeMorph(m);native.current=n;n.configure(state.current.profile,state.current.mix);setConnectedName(m.output?.name??'Yamaha');setReady(true);setManualPorts(false);setMessage('');midiSeenRef.current=false;setMidiSeen(false);
+  const n=new NativeMorph(m,(n,v)=>dance.current?.response(n,v));native.current=n;n.configure(state.current.profile,state.current.mix);setConnectedName(m.output?.name??'Yamaha');setReady(true);setManualPorts(false);setMessage('');midiSeenRef.current=false;setMidiSeen(false);
  }catch(e){if(g===generation.current){resetNative();setMessage(String(e));setManualPorts(true);}}finally{connecting.current=false;if(g===generation.current)setLoading(false);}
  }
  function refreshPorts(m:PianoMidi,p:UsbPorts){if(m!==midi.current)return;setPorts(p);if(native.current||connecting.current)return;

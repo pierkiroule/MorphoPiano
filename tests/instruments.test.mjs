@@ -25,3 +25,11 @@ test('Sunset projects finite points for all six families, portrait and landscape
  Object.assign(scene,{w,h,opening});scene.note(65,90);scene.draw(1,calm(),opening,i,.4,1,INSTRUMENTS[i]);}
  assert.ok(points>90000);
 });
+test('secondary visual cue follows the actual delayed MIDI note',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const cues=[];const p=new NativeMorph({send:()=>true},n=>cues.push(n));
+ p.configure(INSTRUMENTS[1],1);p.on(67,66);p.on(60,82);
+ t.mock.timers.tick(359);assert.deepEqual(cues,[]);
+ t.mock.timers.tick(1);assert.deepEqual(cues,[67]);p.panic();
+ t.mock.timers.tick(900);assert.deepEqual(cues,[67]);
+});
