@@ -23,16 +23,19 @@ export function decodePianoMessage(d:Uint8Array):PianoEvent|null{
  return null;
 }
 
-// A momentary expression envelope: duration of the hold determines immersion;
-// releasing returns exactly to the level before the gesture.
-export type PedalGesture={base:number;value:number;down:boolean};
+// A gated oscillator: pressing advances the phase; releasing freezes it.
+// One leg takes 2.5 seconds. The cosine curve eases through both turnarounds.
+export type PedalGesture={phase:number;value:number;down:boolean};
+export const PEDAL_LEG_SECONDS=2.5;
 export function pressPedal(value:number,previous:PedalGesture|null):PedalGesture{
- return {base:previous?.base??value,value:previous?.value??value,down:true};
+ if(previous)return {...previous,down:true};
+ const x=Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
+ return {phase:Math.acos(1-2*x)/Math.PI,value:x,down:true};
 }
-export function stepPedal(g:PedalGesture,dt:number):{value:number;done:boolean}{
- const target=g.down?1:g.base;
- const value=g.value+(target-g.value)*(1-Math.exp(-Math.max(0,dt)*(g.down?1.8:2.5)));
- return Math.abs(target-value)<.003?{value:target,done:!g.down}:{value,done:false};
+export function stepPedal(g:PedalGesture,dt:number):{phase:number;value:number}{
+ if(!g.down)return {phase:g.phase,value:g.value};
+ const phase=(g.phase+Math.max(0,dt)/PEDAL_LEG_SECONDS)%2;
+ return {phase,value:.5-.5*Math.cos(Math.PI*phase)};
 }
 export function choosePianoAudio<T extends {deviceId:string;label:string}>(ports:T[]):T|null{
  const match=ports.filter(p=>p.deviceId&&p.deviceId!=='default'&&p.deviceId!=='communications'&&/\byamaha\b|\bclp[\s_-]*825\b|clavinova|digital\s*piano/i.test(p.label));

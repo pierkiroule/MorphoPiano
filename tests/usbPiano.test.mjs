@@ -19,13 +19,21 @@ test('MIDI notes and pedals come only from the physical keyboard on channel 1',(
  assert.equal(decodePianoMessage(Uint8Array.of(0xb2,66,127)),null);
  assert.deepEqual(decodePianoMessage(Uint8Array.of(0xb0,64,127)),{kind:'sustain',down:true});
 });
-test('a longer pedal hold yields more morph, and release returns to previous level',()=>{
- let g=pressPedal(.15,null);for(let i=0;i<20;i++)g.value=stepPedal(g,.01).value;const short=g.value;
- for(let i=0;i<150;i++)g.value=stepPedal(g,.01).value;
- assert.ok(g.value>short&&g.value<1);
- g.down=false;for(let i=0;i<300;i++)g.value=stepPedal(g,.01).value;
- assert.equal(g.value,.15);assert.equal(stepPedal(g,.01).done,true);
- const h=pressPedal(.6,{base:.15,value:.6,down:false});assert.equal(h.base,.15);assert.equal(h.value,.6);
+test('pedal advances the oscillator while held, freezes on release and resumes in the same direction',()=>{
+ let g=pressPedal(0,null);const tick=dt=>Object.assign(g,stepPedal(g,dt));
+ tick(.5);const short=g.value;assert.ok(short>0&&short<.2);
+ tick(2);assert.ok(Math.abs(g.value-1)<1e-10);
+ tick(.7);assert.ok(g.value<1&&g.value>short);
+ g.down=false;const frozen={phase:g.phase,value:g.value};
+ assert.deepEqual(stepPedal(g,40),frozen);
+ g=pressPedal(g.value,g);assert.equal(g.value,frozen.value);assert.equal(g.phase,frozen.phase);
+ tick(.4);assert.ok(g.value<frozen.value);
+ tick(1.4);assert.ok(g.value<1e-10);
+ tick(.5);assert.ok(g.value>0);
+});
+test('pedal can start from an existing intermediate mix without jumping',()=>{
+ const g=pressPedal(.43,null);assert.equal(g.value,.43);
+ assert.ok(Math.abs(stepPedal(g,0).value-.43)<1e-10);
 });
 test('USB audio discovery does not choose default microphone or ambiguous devices',()=>{
  const p={deviceId:'piano',label:'Digital Piano (Yamaha)'},m={deviceId:'mic',label:'Microphone'},d={deviceId:'default',label:'Default - Yamaha'};
