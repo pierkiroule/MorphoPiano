@@ -1,0 +1,29 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {automatic,level,effective,modes,type Recipe,type Listen} from './studio';
+import type {PCM} from './edition';
+type Props={raw:PCM;id:string;busy:boolean;live:boolean;start:(params:{current:Listen})=>void;stop:()=>void;render:(s:Listen['settings'])=>void;clear:()=>void;ready:boolean;hear:()=>void;save:(format:string,original:boolean)=>void};
+export function Studio(p:Props){
+ const key='pianorizon-recipe-'+p.id;
+ const [r,set]=useState<Recipe>(()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Object.hasOwn(modes,saved.mode)&&saved.settings)return saved;}catch{}return automatic(p.raw,'Naturel');});
+ const [dry,A]=useState(true),[open,show]=useState(false),[loop,L]=useState(false),[from,F]=useState(0),[to,T]=useState(p.raw.frames/p.raw.rate);
+ const duration=p.raw.frames/p.raw.rate,base=React.useMemo(()=>level(p.raw),[p.raw]);
+ const s=effective(r,base),params=useRef<Listen>({settings:s,dry,loop,from,to,rawLevel:base});
+ params.current={settings:s,dry:dry||!r.amount,loop,from,to,rawLevel:base};
+ useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(r));}catch{}},[r,key]);
+ function update(next:Recipe){set(next);A(false);p.clear();}
+ const lock=p.busy&&!p.live;
+ const formats=(original:boolean)=><div className="work-actions">{['WAV 24 bits','MP3','Vidéo'].map(f=><button key={f} disabled={p.busy} onClick={()=>p.save(f,original)}>{f}</button>)}</div>;
+ return <div className="master-step"><h3>Original · {(duration).toFixed(1)} s</h3>
+ <button className="primary" disabled={lock} onClick={()=>p.live?p.stop():p.start(params)}>{p.live?'Arrêter l’écoute':dry?'Écouter l’original':'Préécouter le traitement'}</button>
+ <details><summary>Exporter l’original</summary>{formats(true)}</details>
+ {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer mon impro •°</button>:<>
+ <div className="work-actions">{['Original','Sublimé'].map((name,i)=><button key={name} disabled={lock} aria-pressed={dry===(i===0)} className={dry===(i===0)?'selected':''} onClick={()=>A(i===0)}>{name}</button>)}</div>
+ <div className="master-presets">{Object.entries(modes).map(([name,label])=><button key={name} disabled={lock} aria-pressed={r.mode===name} onClick={()=>update(automatic(p.raw,name,r.amount))}><strong>{name}</strong><small style={{display:'block',marginTop:5}}>{label}</small></button>)}</div>
+ <label>Intensité · {r.amount} %<input type="range" min="0" max="100" disabled={lock} value={r.amount} onChange={e=>update({...r,amount:+e.target.value})}/></label>
+ <details><summary>Réglages fins</summary><div className="master-sliders">{([['warmth','Chaleur',-5,5],['air','Clarté',-5,5],['space','Espace',0,30],['width','Largeur',50,140],['dynamics','Compression',0,60],['level','Cible RMS (dBFS)',-26,-16]] as const).map(([k,label,min,max])=><label key={k}>{label} · {r.settings[k]}<input type="range" min={min} max={max} step=".5" value={r.settings[k]} disabled={lock||(k==='width'&&p.raw.channels.length===1)} onChange={e=>update({...r,settings:{...r.settings,[k]:+e.target.value}})}/></label>)}</div></details>
+ <label className="local-check"><input type="checkbox" checked={loop} disabled={p.busy} onChange={e=>L(e.target.checked)}/>Écouter un passage en boucle</label>
+ {loop&&<><label>Début · {from.toFixed(1)} s<input disabled={p.busy} type="range" min={0} max={to-.25} step=".1" value={from} onChange={e=>F(+e.target.value)}/></label><label>Fin · {to.toFixed(1)} s<input disabled={p.busy} type="range" min={from+.25} max={duration} step=".1" value={to} onChange={e=>T(+e.target.value)}/></label></>}
+ {p.ready?<><button disabled={p.busy} onClick={p.hear}>Écouter le rendu final</button><strong>Exporter la version sublimée</strong>{formats(false)}</>:<button className="primary" disabled={p.busy||!r.amount} onClick={()=>p.render(s)}>Calculer le rendu complet</button>}
+ <small>La préécoute est indicative. Le rendu final ajuste le niveau et limite les crêtes sur toute la prise.</small></>}
+ </div>;
+}

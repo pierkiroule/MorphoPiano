@@ -1,6 +1,8 @@
 import type {PCM} from './edition';
 export type MasterSettings={warmth:number;air:number;space:number;width:number;dynamics:number;level:number};
 export const MASTER_PRESETS:Record<string,MasterSettings>={
+ Cristal:{warmth:-1.5,air:3,space:6,width:110,dynamics:12,level:-20},
+ Présence:{warmth:.5,air:1,space:3,width:98,dynamics:45,level:-17},
  Naturel:{warmth:0,air:0,space:0,width:100,dynamics:15,level:-20},
  Velours:{warmth:2,air:-2,space:8,width:100,dynamics:25,level:-19},
  Horizon:{warmth:1,air:2,space:16,width:120,dynamics:20,level:-19},
