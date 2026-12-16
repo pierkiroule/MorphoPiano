@@ -23,19 +23,28 @@ export function decodePianoMessage(d:Uint8Array):PianoEvent|null{
  return null;
 }
 
-// A gated oscillator: pressing advances the phase; releasing freezes it.
-// One leg takes 2.5 seconds. The cosine curve eases through both turnarounds.
+// Pianobasique's bidirectional gated oscillator: advance while held,
+// freeze and invert direction on release, reflect at either endpoint.
+// The shared mix uses the original progressive smoothstep curve.
 export type PedalGesture={phase:number;value:number;down:boolean};
-export const PEDAL_LEG_SECONDS=2.5;
+export const PEDAL_LEG_SECONDS=8;
+const smooth=(p:number)=>p*p*(3-2*p);
+const position=(phase:number)=>phase<=1?phase:2-phase;
+function inverseSmooth(x:number){if(x===0||x===1)return x;let lo=0,hi=1;for(let i=0;i<48;i++){const m=(lo+hi)/2;if(smooth(m)<x)lo=m;else hi=m;}return (lo+hi)/2;}
 export function pressPedal(value:number,previous:PedalGesture|null):PedalGesture{
  if(previous)return {...previous,down:true};
  const x=Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
- return {phase:Math.acos(1-2*x)/Math.PI,value:x,down:true};
+ return {phase:inverseSmooth(x),value:x,down:true};
 }
-export function stepPedal(g:PedalGesture,dt:number):{phase:number;value:number}{
- if(!g.down)return {phase:g.phase,value:g.value};
- const phase=(g.phase+Math.max(0,dt)/PEDAL_LEG_SECONDS)%2;
- return {phase,value:.5-.5*Math.cos(Math.PI*phase)};
+export function releasePedal(g:PedalGesture):PedalGesture{
+ if(!g.down)return g;
+ return {...g,phase:(2-g.phase)%2,down:false};
+}
+export function stepPedal(g:PedalGesture,dt:number,seconds=PEDAL_LEG_SECONDS):{phase:number;value:number}{
+ if(!g.down||!Number.isFinite(dt)||dt<=0)return {phase:g.phase,value:g.value};
+ const duration=Math.max(2,Math.min(20,Number.isFinite(seconds)?seconds:PEDAL_LEG_SECONDS));
+ const phase=(g.phase+dt/duration)%2;
+ return {phase,value:smooth(position(phase))};
 }
 export function choosePianoAudio<T extends {deviceId:string;label:string}>(ports:T[]):T|null{
  const match=ports.filter(p=>p.deviceId&&p.deviceId!=='default'&&p.deviceId!=='communications'&&/\byamaha\b|\bclp[\s_-]*825\b|clavinova|digital\s*piano/i.test(p.label));

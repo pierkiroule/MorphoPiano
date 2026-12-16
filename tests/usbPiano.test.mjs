@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {choosePianoPorts,decodePianoMessage,choosePianoAudio,localControlMessage,pressPedal,stepPedal} from '../src/usbPiano.ts';
+import {choosePianoPorts,decodePianoMessage,choosePianoAudio,localControlMessage,pressPedal,releasePedal,stepPedal} from '../src/usbPiano.ts';
 import {PianoMidi} from '../src/midi.ts';
 const port=(id,name,manufacturer=null)=>({id,name,manufacturer});
 test('auto binds unique CLP-825, but not arbitrary or ambiguous ports',()=>{
@@ -19,21 +19,25 @@ test('MIDI notes and pedals come only from the physical keyboard on channel 1',(
  assert.equal(decodePianoMessage(Uint8Array.of(0xb2,66,127)),null);
  assert.deepEqual(decodePianoMessage(Uint8Array.of(0xb0,64,127)),{kind:'sustain',down:true});
 });
-test('pedal advances the oscillator while held, freezes on release and resumes in the same direction',()=>{
- let g=pressPedal(0,null);const tick=dt=>Object.assign(g,stepPedal(g,dt));
- tick(.5);const short=g.value;assert.ok(short>0&&short<.2);
- tick(2);assert.ok(Math.abs(g.value-1)<1e-10);
- tick(.7);assert.ok(g.value<1&&g.value>short);
- g.down=false;const frozen={phase:g.phase,value:g.value};
- assert.deepEqual(stepPedal(g,40),frozen);
- g=pressPedal(g.value,g);assert.equal(g.value,frozen.value);assert.equal(g.phase,frozen.phase);
- tick(.4);assert.ok(g.value<frozen.value);
- tick(1.4);assert.ok(g.value<1e-10);
- tick(.5);assert.ok(g.value>0);
+test('Pianobasique oscillator freezes at release and the next press moves in the opposite direction',()=>{
+ let g=pressPedal(0,null);const tick=dt=>Object.assign(g,stepPedal(g,dt,8));
+ tick(4);assert.equal(g.phase,.5);assert.equal(g.value,.5);
+ g=releasePedal(g);assert.equal(g.value,.5);assert.equal(g.phase,1.5);
+ assert.deepEqual(stepPedal(g,20,8),{phase:1.5,value:.5});
+ g=pressPedal(g.value,g);tick(2);assert.equal(g.phase,1.75);assert.equal(g.value,.15625);
+ tick(4);assert.equal(g.phase,.25);assert.equal(g.value,.15625);
+ g=releasePedal(g);g=releasePedal(g);assert.equal(g.phase,1.75); // duplicate releases do not flip twice
+});
+test('holding through the two endpoints reflects continuously, with adjustable speed',()=>{
+ let g=pressPedal(0,null);Object.assign(g,stepPedal(g,2,2));assert.equal(g.value,1);
+ g=releasePedal(g);g=pressPedal(g.value,g);Object.assign(g,stepPedal(g,1,2));assert.equal(g.value,.5);
+ Object.assign(g,stepPedal(g,1,2));assert.equal(g.value,0);
+ Object.assign(g,stepPedal(g,1,2));assert.equal(g.value,.5);
 });
 test('pedal can start from an existing intermediate mix without jumping',()=>{
  const g=pressPedal(.43,null);assert.equal(g.value,.43);
  assert.ok(Math.abs(stepPedal(g,0).value-.43)<1e-10);
+ assert.ok(Math.abs(stepPedal(g,1e-8).value-.43)<1e-8);
 });
 test('USB audio discovery does not choose default microphone or ambiguous devices',()=>{
  const p={deviceId:'piano',label:'Digital Piano (Yamaha)'},m={deviceId:'mic',label:'Microphone'},d={deviceId:'default',label:'Default - Yamaha'};
