@@ -1,12 +1,13 @@
 # pianOrizon•°
 
-**De nouveaux horizons pour vos improvisations.**
+**Libérez le potentiel de votre piano numérique.**
 
 pianOrizon transforme le piano numérique en un espace d'exploration sonore et visuelle. Un seul pianiste, aucune improvisation autonome. Pas de grille rythmique obligatoire ni de studio multipiste.
 
-## Trois espaces
+## Quatre espaces
 
-- **Orizons — O•°** : six identités sonores et six sculptures 3D associées. Velours / Velvet, Mercury, Prism, Obsidian, Bloom, Nebula. Jeu libre, comparaison original / morphose, pédale centrale et oscillateur.
+- **Labo — O•°** : fusion de deux Orizons, variation des traits MIDI, deux timbres natifs distincts si disponibles. Les créations enregistrées peuvent devenir parents à leur tour.
+- **Orizons — O•°** : six identités sonores et six horizons Canvas 2D associés. Velours / Velvet, Mercury, Prism, Obsidian, Bloom, Nebula. Jeu libre, comparaison original / morphose, pédale centrale et oscillateur. Le mix commande simultanément l'immersion visuelle du disque vers la ligne Sunset.
 - **Traces** : mémoire locale MIDI dès les premières notes. Conserver, réécouter, changer d'Orizon, réenregistrer, découper, dupliquer, déplacer et corriger. Une seule ligne temporelle, sans quantification imposée. L'édition détaillée est repliée.
 - **Éditions** : rejouer les traces sur le piano et capturer son audio USB sans retour logiciel. Puis exporter le même master en WAV PCM 24 bits, MP3 et vidéo portrait. MP4 si le navigateur l'encode, WebM sinon. La vidéo est régénérée à partir des événements MIDI et de la sculpture, sans nouvelle relecture matérielle. Aucun encodage en live.
 
@@ -14,7 +15,7 @@ pianOrizon transforme le piano numérique en un espace d'exploration sonore et v
 
 Aperçu tactile : activer le son puis jouer le clavier pentatonique multitouch (AZERTY également). Le timbre logiciel n'est pas le timbre exact du Yamaha.
 
-Mode Yamaha USB expérimental (CLP-825) : désactiver manuellement Local Control sur le piano avant la connexion, sélectionner explicitement les ports MIDI. Le clavier transmet sur le canal 1. Le moteur matériel rejoue les notes sur les canaux 2 (CFX original), 3 (Orizon), 4 (cordes), 5 (échos). La pédale centrale CC66 bascule le mix par pression courte ; un appui long active/désactive l'oscillateur. La pédale forte CC64 transmet le sustain. Réactiver Local Control après déconnexion. Ne pas utiliser d'autres apps sur ces canaux. Aucun audio USB ouvert en jeu natif.
+Mode Yamaha USB expérimental (CLP-825) : désactiver manuellement Local Control sur le piano avant la connexion, sélectionner explicitement les ports MIDI. Le clavier transmet sur le canal 1. Le moteur matériel rejoue les notes sur les canaux 2 (CFX original), 3 (Orizon), 4 (cordes), 5 (échos), 6 (deuxième timbre hybride). La pédale centrale CC66 bascule le mix par pression courte ; un appui long active/désactive l'oscillateur. La pédale forte CC64 transmet le sustain. Réactiver Local Control après déconnexion. Ne pas utiliser d'autres apps sur ces canaux. Aucun audio USB ouvert en jeu natif.
 
 La mémoire s'active dès la première note et reste dans l'application. Conserver ou effacer une prise, ou passer dans Traces après avoir relâché les touches et le sustain pour conserver la prise. La déconnexion termine également la prise. Les traces sont sauvegardées localement. Une œuvre contient au plus 60 clips et 10 minutes ; le fichier .morpho.json conserve les notes, pédales et automatisations, tandis que le MIDI standard transporte les notes et le sustain. Les clés locales historiques et le format de fichier restent compatibles. L'export fichier permet de conserver d'autres œuvres.
 
@@ -37,4 +38,4 @@ Node 24. npm install, npm run dev. npm run build effectue les tests, prépare le
 - Déploiement : https://pierkiroule.github.io/PianoRizon/
 - Aucun compte, serveur d'enregistrement ni garantie de fonctionnement hors ligne.
 
-Version 0.11.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.
+Version 0.12.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.

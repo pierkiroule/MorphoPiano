@@ -1,5 +1,5 @@
 // Experimental native CLP-825 path. The player must disable Local Control
-// manually before connecting. Channels 2, 3, 4, 5 are reserved by this session.
+// manually before connecting. Channels 2, 3, 4, 5, 6 are reserved by this session.
 import type {PianoMidi} from './midi.ts';
 import {YAMAHA_VOICES} from './yamaha.ts';
 import {blend,byte,transformedNotes,type Morph} from './morph.ts';
@@ -12,11 +12,11 @@ export class NativeMorph{
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
- configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);}
+ configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
-  for(const ch of [2,3,4,5]){this.cc(ch,7,100);this.cc(ch,10,64);}
+  for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);this.cc(ch,10,64);}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
-  this.cc(3,11,115*b.morph);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
+  const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,115*b.morph*Math.sqrt(fusion));this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);this.cc(5,11,115*b.morph);this.cc(5,74,m.brightness);this.cc(5,91,m.reverb);this.cc(5,93,m.chorus);
  }
  private start(note:Routed,v:number){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs)this.send([144+note.channel-1,note.n,Math.max(1,byte(v))]);this.refs.set(key,refs+1);}
@@ -24,13 +24,14 @@ export class NativeMorph{
  on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;this.release(n);this.held.add(n);
   const a:Routed[]=[{channel:2,n}];this.start(a[0],v);
   for(const p of transformedNotes(n,v,m)){const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
+  if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
   this.active.set(n,a);
   // MIDI echo is a transposed-in-time copy of the exact key, never a new melody.
   if(m.echo>0&&m.delay>0){for(let i=1;i<=2;i++){const t=setTimeout(()=>{this.echoes.delete(t);if(this.profile?.id!==m.id)return;const r={channel:5,n};this.start(r,Math.max(1,byte(v*m.echo**i)));const end=setTimeout(()=>{this.echoes.delete(end);this.end(r);},180);this.echoes.add(end);},m.delay*1000*i);this.echoes.add(t);}}
  }
  off(n:number){this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
- sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
+ sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4,6])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
- panic(){for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
+ panic(){for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }

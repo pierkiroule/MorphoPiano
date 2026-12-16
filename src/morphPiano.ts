@@ -60,7 +60,7 @@ export class MorphPiano{
  }
  on(n:number,v:number){if(!this.context||!this.original||!this.wet||this.closed||n<21||n>108)return;this.release(n);this.held.add(n);this.sustained.delete(n);const m=this.profile;
   const a=[this.note(n,v,this.original,null)];
-  for(const p of transformedNotes(n,v,m))a.push(this.note(p.n,p.v,this.wet,m,p.gain===1?1:.8));
+  const fusion=m.voice2?(m.fusion??.5):0;for(const p of transformedNotes(n,v,m))a.push(this.note(p.n,p.v,this.wet,m,(p.gain===1?1:.8)*Math.sqrt(1-fusion)));if(m.voice2)a.push(this.note(n,v,this.wet,{...m,voice:m.voice2},Math.sqrt(fusion)));
   if(m.strings>0)a.push(...this.pad(n,v,m.strings));
   this.voices.set(n,a);if(this.voices.size>32){const first=this.voices.keys().next().value;if(first!==undefined)this.release(first);}
  }
