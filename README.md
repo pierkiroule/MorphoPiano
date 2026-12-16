@@ -9,7 +9,7 @@ pianOrizon transforme le piano numérique en un espace d'exploration sonore et v
 - **Labo — O•°** : fusion de deux Orizons, variation des traits MIDI, deux timbres natifs distincts si disponibles. Les créations enregistrées peuvent devenir parents à leur tour.
 - **Orizons — O•°** : six identités sonores et six horizons Canvas 2D associés. Velours / Velvet, Mercury, Prism, Obsidian, Bloom, Nebula. Jeu libre, comparaison original / morphose, pédale centrale et oscillateur. Le mix commande simultanément l'immersion visuelle du disque vers la ligne Sunset.
 - **Traces** : mémoire locale MIDI dès les premières notes. Conserver, réécouter, changer d'Orizon, réenregistrer, découper, dupliquer, déplacer et corriger. Une seule ligne temporelle, sans quantification imposée. L'édition détaillée est repliée.
-- **Éditions** : rejouer les traces sur le piano et capturer son audio USB sans retour logiciel. Puis exporter le même master en WAV PCM 24 bits, MP3 et vidéo portrait. MP4 si le navigateur l'encode, WebM sinon. La vidéo est régénérée à partir des événements MIDI et de la sculpture, sans nouvelle relecture matérielle. Aucun encodage en live.
+- **Éditions** : rejouer les traces sur le piano et capturer son audio USB sans retour logiciel. Choisir une trace ou une œuvre complète, puis façonner le son hors ligne et comparer la capture brute au master avant de l’exporter en WAV PCM 24 bits, MP3 et vidéo portrait. MP4 si le navigateur l'encode, WebM sinon. La vidéo est régénérée à partir des événements MIDI et de la sculpture, sans nouvelle relecture matérielle. Aucun encodage en live.
 
 ## Jouer
 
@@ -21,7 +21,7 @@ La mémoire s'active dès la première note et reste dans l'application. Conserv
 
 ## Produire une édition
 
-Connecter le piano et désactiver Audio Loopback (confirmation utilisateur). Dans Éditions, choisir explicitement l'entrée USB du piano. Le collecteur AudioWorklet produit uniquement des zéros en sortie ; un gain nul constitue une seconde protection. Le MIDI est rejoué en temps réel. Le master audio reste en mémoire ; télécharger les fichiers avant de fermer ou modifier l'œuvre.
+Connecter le piano et désactiver Audio Loopback (confirmation utilisateur). Dans Éditions, choisir explicitement l'entrée USB du piano. Le collecteur AudioWorklet produit uniquement des zéros en sortie ; un gain nul constitue une seconde protection. Le MIDI est rejoué en temps réel. Après la capture, toutes les pistes d’entrée sont fermées. Quatre profils de mastering (Naturel, Velours, Horizon, Intime), chaleur, clarté, espace, largeur stéréo, compression et niveau RMS cible sont calculés dans un OfflineAudioContext. Le master est limité à −1,5 dBFS en crête échantillonnée (pas une mesure true peak ou LUFS). L’original est conservé intact. La préécoute A/B utilise uniquement un tampon audio fini en lecture, sans entrée USB ni MIDI ; la préécoute du master déverrouille les exports. Un changement de réglage exige une nouvelle préécoute. Les fichiers restent en mémoire ; télécharger avant de fermer ou modifier l'œuvre. Une capture arrivant à pleine échelle doit être refaite à niveau inférieur. Ne pas activer de monitoring système ni de loopback matériel : l’application n’en contrôle pas les réglages.
 
 Limite actuelle de capture : trois minutes. Le WAV encode les échantillons réellement fournis par le navigateur en PCM 24 bits sans prétendre augmenter la résolution native. Le MP3 est produit par un worker séparé à 320 kb/s, aux fréquences prises en charge. La vidéo portrait est produite séparément avec MediaRecorder et une nouvelle sculpture synchronisée sur le master ; le rendu n'est pas une reproduction visuelle pixel pour pixel du live. La qualité et la disponibilité de WebMIDI, USB Audio, des encodeurs et la latence doivent être validées sur le matériel cible.
 
@@ -38,4 +38,5 @@ Node 24. npm install, npm run dev. npm run build effectue les tests, prépare le
 - Déploiement : https://pierkiroule.github.io/PianoRizon/
 - Aucun compte, serveur d'enregistrement ni garantie de fonctionnement hors ligne.
 
-Version 0.12.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.
+Version 0.14.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.
+

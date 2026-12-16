@@ -25,8 +25,9 @@ export async function captureEdition(id:string,replay:()=>Promise<void>,signal:A
   let ack:(()=>void)|null=null;
   node.port.onmessage=e=>{const m=e.data;if(m.type==='format'){n=m.channels;}else if(m.type==='pcm'){if(frames+m.data[0].length>c.sampleRate*190){failure=Error('Limite de capture atteinte.');return;}frames+=m.data[0].length;blocks.push(m.data);}else if(m.type==='error'){failure=Error(m.message);}else if(m.type==='started'||m.type==='stopped'){ack?.();ack=null;}};
   const command=(name:string)=>new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>{ack=null;reject(Error('Collecteur audio sans réponse.'));},3000);ack=()=>{clearTimeout(timeout);resolve();};node!.port.postMessage(name);});
-  await command('start');await delay(200,signal);await replay();await delay(tail,signal);await command('stop');if(failure)throw failure;if(!frames||!n)throw Error('Aucun signal PCM capturé.');
-  const channels=Array.from({length:n},()=>new Float32Array(frames));let at=0,peak=0;for(const b of blocks){for(let i=0;i<n;i++){channels[i].set(b[i],at);for(const x of b[i])peak=Math.max(peak,Math.abs(x));}at+=b[0].length;}blocks=[];if(peak<.00005)throw Error('Capture silencieuse : vérifie que l’entrée USB reçoit le piano.');
+  await command('start');await delay(200,signal);await replay();await delay(tail,signal);await command('stop');if(signal.aborted)throw new DOMException('Interrompu','AbortError');if(failure)throw failure;if(!frames||!n)throw Error('Aucun signal PCM capturé.');
+  const channels=Array.from({length:n},()=>new Float32Array(frames));let at=0,peak=0;for(const b of blocks){for(let i=0;i<n;i++){channels[i].set(b[i],at);for(const x of b[i]){if(!Number.isFinite(x))throw Error('Échantillon audio invalide.');peak=Math.max(peak,Math.abs(x));}}at+=b[0].length;}blocks=[];if(peak<.00005)throw Error('Capture silencieuse : vérifie que l’entrée USB reçoit le piano.');
   return {rate:c.sampleRate,channels,frames,peak};
  }finally{node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());await c.close().catch(()=>{});}
 }
+
