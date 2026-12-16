@@ -16,3 +16,12 @@ test('release cancels string growth even with sustain and panic cancels all echo
 test('capture graph has no output port or speaker connection',()=>{
  const s=readFileSync('src/edition.ts','utf8');assert.match(s,/numberOfOutputs:0/);assert.doesNotMatch(s,/\.destination/);
 });
+test('Sunset projects finite points for all six families, portrait and landscape',async()=>{
+ const {Sunset,calm}=await import('../src/sunset.ts');
+ const scene=Object.create(Sunset.prototype);let points=0;
+ const ctx=new Proxy({fillRect(...a){assert.ok(a.every(Number.isFinite));points++},createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+ Object.assign(scene,{ctx,last:0,time:0,energy:0,pedal:0,ripples:[],reduced:false});
+ for(const [w,h] of [[360,300],[900,480],[540,960]])for(let i=0;i<6;i++)for(const opening of [0,.5,1]){
+ Object.assign(scene,{w,h,opening});scene.note(65,90);scene.draw(1,calm(),opening,i,.4,1,INSTRUMENTS[i]);}
+ assert.ok(points>90000);
+});

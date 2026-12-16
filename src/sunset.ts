@@ -21,18 +21,89 @@ export class Sunset{
  sustain(on:boolean){this.pedal=on?1:0;}
  resetNotes(){this.pedal=0;this.energy=0;this.ripples=[];}
  draw(t:number,p:Pulse,mix:number,profile:number,audio:number,held:number,m?:Morph){
-  const g=this.ctx,w=this.w,h=this.h,dt=this.last?Math.min(.08,Math.max(0,t-this.last)):.016;this.last=t;this.time+=dt*(this.reduced?.12:1);const q=this.time;
+  const g=this.ctx,w=this.w,h=this.h,dt=this.last?Math.min(.08,Math.max(0,t-this.last)):.016;this.last=t;this.time+=dt*(this.reduced?0:1);const q=this.time;
   const family=m?.family??profile%6,other=m?.family2??family,blend=m?.visualBlend??0,a=ATELIER[family],b=ATELIER[other],color=tint(a.color,b.color,blend),light=tint(a.light,b.light,blend);
   this.energy*=Math.exp(-dt*(this.pedal?.5:1.55));const e=clamp(Math.max(p.energy,this.energy,audio*.7)),target=clamp(mix);
   this.opening+=(target-this.opening)*(1-Math.exp(-dt*5));const o=this.reduced?target:this.opening;
   for(const r of this.ripples)r.age+=dt*(this.pedal?.42:1);this.ripples=this.ripples.filter(r=>r.age<6);
-  g.clearRect(0,0,w,h);g.fillStyle='#0c0d12';g.fillRect(0,0,w,h);const y=h*.53,rad=Math.min(w,h)*.225;
+  g.clearRect(0,0,w,h);g.fillStyle='#0c0d12';g.fillRect(0,0,w,h);const y=h*.55;
   const glow=g.createRadialGradient(w/2,y,0,w/2,y,Math.max(w*.65,h*.65));glow.addColorStop(0,color+'30');glow.addColorStop(.48,color+'0b');glow.addColorStop(1,'#0c0d1200');g.fillStyle=glow;g.fillRect(0,0,w,h);
-  const cy=y-rad*(1-o)*.65,rx=rad*(1+o*.5),ry=Math.max(1,rad*(1-o*.985));
-  if(o<.99){g.save();g.globalAlpha=1-o*.78;const sun=g.createLinearGradient(0,cy-ry,0,cy+ry);sun.addColorStop(0,light);sun.addColorStop(.55,color);sun.addColorStop(1,color+'30');g.fillStyle=sun;g.shadowColor=color;g.shadowBlur=22+e*18;g.beginPath();for(let i=0;i<=128;i++){const ang=i/128*Math.PI*2,noise=1+(.008+e*.02)*Math.sin(ang*5+q*.8);const x=w/2+Math.cos(ang)*rx*noise,yy=cy+Math.sin(ang)*ry*noise;i?g.lineTo(x,yy):g.moveTo(x,yy);}g.closePath();g.fill();g.restore();}
+  // Perspective projection of a rotating shell. No texture maps or light model.
+  const R=Math.min(w,h)*.237,pi=Math.PI,T=2*pi,sin=Math.sin,cos=Math.cos;
+  const motion=this.reduced?0:1,beat=e*motion,fade=1-o;
+  const yaw=q*.096+family*.65,tilt=.22+motion*(.12*sin(q*.24)+.17*o);
+  const ct=cos(tilt),st=sin(tilt),zoom=1+motion*(.028*sin(q*.28)+o*.09);
+  const cx=w*.5+motion*R*.075*sin(q*.21),cy=y-R*.67*fade;
+  const radius=R*zoom*(1+.045*beat),pitch=clamp(p.pitch);
+  const lobes=[2,3,6,2,5,4][family],phase=q*[.35,.72,.44,.27,.54,.88][family];
+  const halo=(x:number,yy:number,rx:number,ry:number,strength:number)=>{
+   g.save();g.translate(x,yy);g.scale(rx,ry);const z=g.createRadialGradient(0,0,0,0,0,1);
+   z.addColorStop(0,light+'bb');z.addColorStop(.21,color+'75');z.addColorStop(.64,color+'1c');z.addColorStop(1,color+'00');
+   g.globalAlpha=strength;g.fillStyle=z;g.fillRect(-1,-1,2,2);g.restore();
+  };
+  g.save();g.globalCompositeOperation='lighter';
+  halo(cx,y,w*.55,R*(.14+.26*o),.17+.31*o+.13*beat);
+  halo(cx,cy,R*1.77,R*(1.68-o*1.55),.18+.13*beat);
+  // A receding floor of points. Each strike sends a wave across its register.
+  const cols=w<550?82:125,rows=w<550?22:31;
+  g.fillStyle=color;
+  for(let j=0;j<rows;j++){
+   const depth=(j+.5)/rows,near=depth*depth;
+   g.globalAlpha=(.16+.38*o+.16*beat)*(1-depth*.9);
+   for(let i=0;i<cols;i++){
+    const u=(i+.5*(j%2))/cols,xx=cx+(u-.5)*w*(1+near*.66)+motion*near*R*.26*sin(q*.17);
+    const crest=sin(14*u+phase-7*depth)*cos(8*u-4*depth+phase*.6);
+    const yy=y+near*h*.41+R*(.018+o*.075+beat*.055)*crest*(.35+depth);
+    const size=.6+near*.86;g.fillRect(xx,yy,size,size);
+   }
+  }
+  if(fade>.002){
+   const strands=w<550?23:34,steps=family===2?18:84;
+   const spread=o*o*Math.max(0,w*.42-radius);
+   const twirl=[.12,.5,.08,.04,.32,.6][family];
+   for(let j=0;j<strands;j++){
+    const a0=j*pi/strands+yaw;
+    g.beginPath();
+    for(let i=0;i<=steps;i++){
+     const a=T*i/steps,lat=sin(a),ring=cos(a);
+     const lon=a0+twirl*sin(lat*3+phase)+.12*beat*lat;
+     const swell=sin(lobes*lon+phase+lat*3)*ring;
+     const r=1+swell*(.025+beat*.105)+.08*beat*cos(a*5-phase)*Math.exp(-5*Math.abs(lat+pitch*2-1));
+     const X=r*ring*cos(lon),Z=r*ring*sin(lon),Y=r*lat;
+     const depth=Y*st+Z*ct,scale=4.8/(4.8-depth);
+     const xx=cx+X*scale*(radius+spread),yy=cy+(Y*ct-Z*st)*scale*radius*fade+R*.08*o*sin(X*7+phase)*fade;
+     if(i)g.lineTo(xx,yy);else g.moveTo(xx,yy);
+    }
+    g.strokeStyle=j%6===0?light:color;g.lineWidth=j%6===0?.85:.48;
+    g.globalAlpha=(j%6===0?.44:.21)*Math.sqrt(fade);g.stroke();
+   }
+   // Fibonacci shell, depth-binned glints, independent from frame rate.
+   const N=w<550?900:1750;
+   for(let i=0;i<N;i++){
+    const v=1-2*(i+.5)/N,k=Math.sqrt(1-v*v),angle=i*2.39996323+yaw+phase*.13;
+    const orbit=1+.1*sin(i*35.4+phase)+beat*.23*sin(i*3.2+phase);
+    const X=k*cos(angle)*orbit,Z=k*sin(angle)*orbit,Y=v*orbit;
+    const depth=Y*st+Z*ct,scale=4.8/(4.8-depth);
+    const size=.7+.5*depth+(i%29===0?.95:0);
+    g.globalAlpha=(.36+.2*depth)*fade;g.fillStyle=i%8?color:light;
+    g.fillRect(cx+X*scale*(radius+spread),cy+(Y*ct-Z*st)*scale*radius*fade,size,size);
+   }
+  }
+  for(const r of this.ripples.slice(-12)){
+   const power=r.power*Math.exp(-r.age*1.6)*motion;
+   if(power<.02)continue;
+   const xx=w*(.08+.84*r.x);
+   halo(xx,y,R*(.17+r.age*.25),R*.12,power*.76);
+   g.fillStyle=light;
+   for(let j=0;j<14;j++){
+    g.globalAlpha=power*.7;
+    g.fillRect(xx+sin(j*27)*R*r.age*.34,y-R*r.age*(.15+.04*j)*r.power,1.3,1.3);
+   }
+  }
+  g.restore();
   const lines=[5,4,6,3,5,7][family],speed=[.5,1.1,.65,.25,1.4,.4][family],amp=Math.min(h*.18,36+e*50)*(.12+e*.88)*o;
   function shape(k:number,u:number,j:number){const ph=q*speed+j*.45;switch(k){case 0:return Math.sin(u*11+ph)*.6+Math.sin(u*23-ph*.5)*.22;case 1:return Math.sin(u*24-ph*1.6)*.65+Math.sin(u*9+ph)*.35;case 2:return Math.sin(u*18+ph)*Math.cos(u*8-ph*.4);case 3:return Math.sin(u*7+ph)*.5+Math.sin(u*39-ph)*.12;case 4:return Math.sin(u*19+ph)*(.5+.5*Math.sin(u*8+ph));default:return Math.sin(u*9+ph)*.55+Math.sin(u*29-ph*.7)*.32;}}
-  for(let j=0;j<lines;j++){g.beginPath();for(let i=0;i<=160;i++){const u=i/160,x=u*w,env=Math.pow(Math.sin(Math.PI*u),.65);let wave=shape(family,u,j)*(1-blend)+shape(other,u,j)*blend;for(const r of this.ripples){const d=Math.abs(u-r.x),front=r.age*.18;wave+=Math.sin((d-front)*47)*Math.exp(-Math.abs(d-front)*18-r.age*.8)*r.power*.18;}
+  for(let j=0;j<lines;j++){g.beginPath();for(let i=0;i<=160;i++){const u=i/160,x=u*w,env=Math.pow(Math.sin(Math.PI*u),.65);let wave=shape(family,u,j)*(1-blend)+shape(other,u,j)*blend;for(const r of this.reduced?[]:this.ripples){const d=Math.abs(u-r.x),front=r.age*.18;wave+=Math.sin((d-front)*47)*Math.exp(-Math.abs(d-front)*18-r.age*.8)*r.power*.18;}
    const yy=y+(j-(lines-1)/2)*(2+o*3)+wave*amp*env*(1-j/lines*.6);i?g.lineTo(x,yy):g.moveTo(x,yy);}
    g.strokeStyle=color;g.globalAlpha=(.15+o*.85)*(j===Math.floor(lines/2)?.92:.18+e*.22);g.lineWidth=j===Math.floor(lines/2)?1.6:.65;g.shadowColor=color;g.shadowBlur=8*e*o;g.stroke();}
   g.globalAlpha=1;g.shadowBlur=0;const haze=g.createLinearGradient(0,y,0,y+h*.28);haze.addColorStop(0,color+'15');haze.addColorStop(1,color+'00');g.fillStyle=haze;g.globalAlpha=o;g.fillRect(0,y,w,h*.28);g.globalAlpha=1;
