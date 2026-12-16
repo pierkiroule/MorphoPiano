@@ -16,12 +16,12 @@ test('release cancels string growth even with sustain and panic cancels all echo
 test('capture graph has no output port or speaker connection',()=>{
  const s=readFileSync('src/edition.ts','utf8');assert.match(s,/numberOfOutputs:0/);assert.doesNotMatch(s,/\.destination/);
 });
-test('Sunset projects finite points for all six families, portrait and landscape',async()=>{
+test('Sunset projects finite points for twelve instruments, portrait and landscape',async()=>{
  const {Sunset,calm}=await import('../src/sunset.ts');
  const scene=Object.create(Sunset.prototype);let points=0;
  const ctx=new Proxy({fillRect(...a){assert.ok(a.every(Number.isFinite));points++},createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
  Object.assign(scene,{ctx,last:0,time:0,energy:0,pedal:0,ripples:[],reduced:false});
- for(const [w,h] of [[360,300],[900,480],[540,960]])for(let i=0;i<6;i++)for(const opening of [0,.5,1]){
+ for(const [w,h] of [[360,300],[900,480],[540,960]])for(let i=0;i<12;i++)for(const opening of [0,.5,1]){
  Object.assign(scene,{w,h,opening});scene.note(65,90);scene.draw(1,calm(),opening,i,.4,1,INSTRUMENTS[i]);}
  assert.ok(points>90000);
 });
@@ -32,4 +32,30 @@ test('secondary visual cue follows the actual delayed MIDI note',t=>{
  t.mock.timers.tick(359);assert.deepEqual(cues,[]);
  t.mock.timers.tick(1);assert.deepEqual(cues,[67]);p.panic();
  t.mock.timers.tick(900);assert.deepEqual(cues,[67]);
+});
+import {Take,cleanWork} from '../src/score.ts';
+import {presetFragment,readPreset} from '../src/collection.ts';
+test('all twelve survive recording and sharing',()=>{
+ assert.equal(new Set(INSTRUMENTS.map(m=>m.id)).size,12);
+ for(const m of INSTRUMENTS){
+ const t=new Take(m,.7,0);t.on(60,80,0);t.off(60,100);
+ const saved=cleanWork({version:1,clips:[t.finish(500)]}).clips[0].settings[0].morph;
+ assert.equal(saved.id,m.id);assert.equal(saved.color,m.color);assert.equal(readPreset(presetFragment(m,.7)).morph.id,m.id);
+ }
+});
+test('six new gestures respond differently and stop cleanly',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let at=100;t.mock.method(performance,'now',()=>at);
+ const wait=ms=>{at+=ms;t.mock.timers.tick(ms)};
+ for(let i=6;i<12;i++){
+ const notes=[];const p=new NativeMorph({send:()=>true},n=>notes.push(n));p.configure(INSTRUMENTS[i],.65);
+ const on=n=>p.on(n,88),off=n=>p.off(n);
+ if(i===6){[60,64,67].forEach(on);wait(310);wait(240);wait(240);wait(240);assert.deepEqual(notes,[60,64,67,64]);}
+ if(i===7){[60,64,67].forEach(on);wait(400);assert.equal(notes.length,0);[60,64,67].forEach(off);wait(500);assert.deepEqual(notes,[79,76,72]);}
+ if(i===8){for(const k of [60,63,67]){on(k);wait(110);off(k);wait(90);}wait(720);wait(600);assert.deepEqual(notes,[72,75,79]);}
+ if(i===9){on(40);wait(420);on(72);wait(280);assert.deepEqual(notes,[40,52]);}
+ if(i===10){on(60);wait(180);on(64);assert.deepEqual(notes,[76]);}
+ if(i===11){on(60);on(64);wait(255);wait(100);assert.deepEqual(notes,[60,64]);}
+ const count=notes.length;p.panic();wait(4000);assert.equal(notes.length,count);
+ }
 });

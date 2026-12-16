@@ -8,6 +8,12 @@ export const ATELIER=[
  {name:'Éclipse',edition:'04',material:'Rémanence',color:'#e3ae74',light:'#ffddaf'},
  {name:'Floraison',edition:'05',material:'Pulsation',color:'#e5a099',light:'#ffe5dc'},
  {name:'Sillage',edition:'06',material:'Halo',color:'#a9b9f1',light:'#e1e9ff'}
+, {name:'Archipel',edition:'07',material:'Îles',color:'#66daca',light:'#dbfff7'},
+ {name:'Pluie',edition:'08',material:'Gouttes',color:'#7ebaff',light:'#f1f8ff'},
+ {name:'Vestige',edition:'09',material:'Mémoire',color:'#d5a5bb',light:'#fff0f8'},
+ {name:'Pulsar',edition:'10',material:'Battement',color:'#ff8766',light:'#fff1d7'},
+ {name:'Aurore',edition:'11',material:'Voile',color:'#a9dd94',light:'#f0ffe5'},
+ {name:'Balancier',edition:'12',material:'Oscillation',color:'#f8cc71',light:'#fff8df'}
 ] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 type Ripple={reply?:boolean;x:number;power:number;age:number};
@@ -23,7 +29,7 @@ export class Sunset{
  resetNotes(){this.pedal=0;this.energy=0;this.ripples=[];}
  draw(t:number,p:Pulse,mix:number,profile:number,audio:number,held:number,m?:Morph){
   const g=this.ctx,w=this.w,h=this.h,dt=this.last?Math.min(.08,Math.max(0,t-this.last)):.016;this.last=t;this.time+=dt*(this.reduced?0:1);const q=this.time;
-  const family=m?.family??profile%6,other=m?.family2??family,blend=m?.visualBlend??0,a=ATELIER[family],b=ATELIER[other],color=tint(a.color,b.color,blend),light=tint(a.light,b.light,blend);
+  const id=m?.family??profile,id2=m?.family2??id,family=id%6,other=id2%6,blend=m?.visualBlend??0,a=ATELIER[id],b=ATELIER[id2],color=tint(a.color,b.color,blend),light=tint(a.light,b.light,blend);
   this.energy*=Math.exp(-dt*(this.pedal?.5:1.55));const e=clamp(Math.max(p.energy,this.energy,audio*.7)),target=clamp(mix);
   this.opening+=(target-this.opening)*(1-Math.exp(-dt*5));const o=this.reduced?target:this.opening;
   for(const r of this.ripples)r.age+=dt*(this.pedal?.42:1);this.ripples=this.ripples.filter(r=>r.age<6);
@@ -78,6 +84,12 @@ export class Sunset{
      if(family===4){const petal=1+.22*cos(a*5+phase+band*3);X=cos(a+band*.6)*petal*(.32+.68*band);Y=sin(a+band*.6)*petal*(.32+.68*band);Z=sin(5*a+phase)*.36;}
      if(family===5){X=cos(a+band*1.3);Y=.82*sin(a*2+phase*.4+band);Z=sin(a+band*1.3);}
 
+     if(id===6){const t=band*T;X=.81*cos(t)+.24*cos(a);Y=.53*sin(t)+.24*sin(a);Z=.45*sin(3*t+phase);}
+     if(id===7){X=band*2-1;Y=sin(a)*Math.sqrt(1-X*X);Z=cos(a)*.5+.23*sin(12*band+phase);}
+     if(id===8){X=cos(a)*(.2+band);Y=sin(a)*(.2+band);Z=cos(phase+5*band)*.5;X+=.23*Z;}
+     if(id===9){X=cos(a)*(1+.15*sin(phase*3+band*6));Y=sin(a)*(.25+.75*band);Z=sin(a*3+phase)*band*.45;}
+     if(id===10){X=cos(a);Y=.6*sin(a*2+phase+band*2)+band-.5;Z=sin(a);}
+     if(id===11){X=cos(a)*.56+(j%2?.48:-.48);Y=sin(a)*(.3+.65*band);Z=.45*cos(a+phase);}
      const depth=Y*st+Z*ct,scale=4.8/(4.8-depth);
      const xx=cx+X*scale*(radius+spread),yy=cy+(Y*ct-Z*st)*scale*radius*fade+R*.08*o*sin(X*7+phase)*fade;
      if(i)g.lineTo(xx,yy);else g.moveTo(xx,yy);

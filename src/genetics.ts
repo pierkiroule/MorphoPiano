@@ -1,4 +1,4 @@
-import {MORPHS,normalizeMorph,type Morph,type Voice} from './morph.ts';
+import {CATALOG as MORPHS,normalizeMorph,type Morph,type Voice} from './morph.ts';
 const traits=['brightness','reverb','chorus','attack','release','velocity','delay','echo','octave','strings','warmth'] as const;
 export function cross(a:Morph,b:Morph,weight=.5,variation=.12,random=Math.random):Morph{
  const w=Math.min(.85,Math.max(.15,Number.isFinite(weight)?weight:.5)),v=Math.min(.3,Math.max(0,Number.isFinite(variation)?variation:0));
@@ -12,3 +12,4 @@ export function cross(a:Morph,b:Morph,weight=.5,variation=.12,random=Math.random
  out.family=family(a);out.family2=family(b);out.visualBlend=w;
  return normalizeMorph(MORPHS.find(x=>x.id===a.id)??MORPHS[0],out);
 }
+

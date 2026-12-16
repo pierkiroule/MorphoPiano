@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {MORPHS,type Morph} from './morph';
+import {INSTRUMENTS as MORPHS,type Morph} from './morph';
 import {cross} from './genetics';
 import {ATELIER,orizonColor} from './sunset';
 import type {Study} from './collection';
@@ -58,3 +58,4 @@ export function Lab({studies,preview}:{studies:Study[];preview:(m:Morph)=>void})
  <p className="lab-hint">Les 10 timbres sont destinés au moteur CLP-825. L’aperçu tactile n’en restitue pas tous les sons. L’attaque agit uniquement sur cet aperçu.</p>
  </section>}</>;
 }
+

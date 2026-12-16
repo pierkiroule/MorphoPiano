@@ -1,4 +1,4 @@
-import {MORPHS,normalizeMorph,unit,type Morph} from './morph.ts';
+import {CATALOG as MORPHS,normalizeMorph,unit,type Morph} from './morph.ts';
 export const LIMIT_MS=600000;
 export type Note={id:string,t:number,d:number,n:number,v:number};
 export type Pedal={t:number,on:boolean};

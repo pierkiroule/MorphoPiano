@@ -1,4 +1,4 @@
-import {MORPHS,normalizeMorph,unit,type Morph} from './morph.ts';
+import {CATALOG as MORPHS,normalizeMorph,unit,type Morph} from './morph.ts';
 // Share only the musical preset. Personal texture URLs, device IDs and recordings stay private.
 const KEYS=['brightness','reverb','chorus','attack','release','velocity','delay','echo','octave','strings','warmth','color','voice','voice2','fusion','name','description','family','family2','visualBlend','harmony','pan','drift'] as const;
 export function presetFragment(m:Morph,mix:number){const p=new URLSearchParams();p.set('edition',m.id);p.set('mix',unit(mix).toFixed(2));for(const k of KEYS)if(m[k]!==undefined)p.set(k,String(m[k]));return '#'+p.toString();}

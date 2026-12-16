@@ -1,6 +1,6 @@
 import type {PCM} from './edition';
 import {sequence,type Clip} from './score';
-import {MORPHS} from './morph';
+import {INSTRUMENTS as MORPHS} from './morph';
 import {Sunset,ATELIER,calm,orizonColor} from './sunset';
 export function videoMime(){
  if(typeof MediaRecorder==='undefined')return '';
@@ -36,3 +36,4 @@ export async function renderFilm(pcm:PCM,clips:Clip[],title:string,signal:AbortS
   try{recorder.start(500);const start=cxt.currentTime+.08;source.start(start);const duration=pcm.frames/pcm.rate;const loop=()=>{if(signal.aborted)return;const t=Math.max(0,cxt.currentTime-start);frame(t);progress(t*1000);if(t>=duration+.05){if(recorder?.state==='recording')recorder.stop();return;}raf=requestAnimationFrame(loop);};loop();const blob=await result;if(signal.aborted)throw new DOMException('Interrompu','AbortError');if(!blob.size)throw Error('Vidéo vide.');return {blob,ext:blob.type.includes('mp4')?'mp4':'webm'};}finally{signal.removeEventListener('abort',stop);}
  }finally{cancelAnimationFrame(raf);if(recorder&&recorder.state!=='inactive')try{recorder.stop();}catch{}try{source?.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());if(context)await context.close().catch(()=>{});sculpture?.dispose();host.remove();}
 }
+

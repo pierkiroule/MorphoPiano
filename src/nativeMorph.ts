@@ -14,7 +14,7 @@ export class NativeMorph{
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
  configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,7,90);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
-  if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19} as Record<string,number>)[m.id]??60;
+  if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19,archipel:88,pluie:98,vestige:80,pulsar:22,aurore:73,balancier:46} as Record<string,number>)[m.id]??60;
    this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,11,100*b.morph*this.envelope);this.cc(7,74,45+mix*36);}
 
   for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
@@ -28,11 +28,71 @@ export class NativeMorph{
  private later(ms:number,f:()=>void){const t=setTimeout(()=>{this.echoes.delete(t);f();},ms);this.echoes.add(t);}
  private spark(n:number,v:number,ms:number){if(n<21||n>108||this.mix<.03)return;const r={channel:7,n};this.start(r,v);this.later(ms,()=>this.end(r));}
  private endSolo(){if(this.solo)this.end(this.solo);this.solo=null;this.envelope=1;}
+ private memory:{n:number;v:number;at:number}[]=[];
+ private pulseKey:object|null=null;
+ private rain:{token:number;notes:number[];first:number|null;v:number}|null=null;
  private gesture(n:number,v:number,m:Morph,a:Routed[]){
   const at=performance.now(),key={at,v};this.keys.set(n,key);this.gap=at-this.lastAttack;this.lastAttack=at;this.density=this.density*Math.exp(-this.gap/420)+1;
   const token=++this.phrase;
   if(at-this.groupStart>45){this.groupStart=at;this.chord=new Set(this.held);this.top=n;this.accent=v;}else if(n>=this.top)this.accent=v;
   this.chord.add(n);this.top=Math.max(n,this.top);
+  if(m.id==='archipel'){
+   // A changing chord cancels the previous traversal. Only held keys supply pitches.
+   const walk=(step:number)=>{
+    if(token!==this.phrase||this.keys.size<3)return;
+    const chord=[...this.keys.keys()].sort((a,b)=>a-b).slice(-5);
+    const span=2*(chord.length-1),i=step%span,k=chord[Math.min(i,span-i)];
+    const time=335-155*this.mix;
+    this.spark(k+(k<48||this.mix>.72&&k<=96?12:0),this.keys.get(k)!.v*(step%span===0?.53:.36),time*.78);
+    this.later(time,()=>walk(step+1));
+   };
+   if(this.keys.size>=3)this.later(310,()=>walk(0));
+  }
+  if(m.id==='pluie'){
+   this.rain=null;
+   if(this.keys.size>=3)this.rain={token,notes:[...this.keys.keys()].sort((a,b)=>b-a).slice(0,5),first:null,v};
+  }
+  if(m.id==='vestige'){
+   if(this.gap>850||this.gap<85)this.memory=[];
+   if(this.gap>=85)this.memory.push({n,v,at});
+   this.memory=this.memory.slice(-5);
+   if(this.memory.length>=3){
+    const motif=this.memory.slice();
+    this.later(720,()=>{
+     if(token!==this.phrase||this.keys.size)return;
+     let t=0;
+     motif.forEach((note,i)=>{
+      if(i)t+=Math.min(600,(note.at-motif[i-1].at)*1.25);
+      this.later(t,()=>{if(token===this.phrase)this.spark(note.n<=96?note.n+12:note.n,note.v*(.47-.045*i),230);});
+     });
+    });
+   }
+  }
+  if(m.id==='pulsar'&&n<=52){
+   this.pulseKey=key;
+   const beat=(i:number)=>{
+    if(this.pulseKey!==key||this.keys.get(n)!==key)return;
+    const pattern=[0,12,12],velocity=[.53,.24,.34];
+    this.spark(n+pattern[i],v*velocity[i],132);
+    this.later(280,()=>beat((i+1)%3));
+   };
+   this.later(420,()=>beat(0));
+  }
+  if(m.id==='aurore'&&n>=48&&n<=88&&this.keys.size===2&&this.gap>65&&this.gap<780){
+   const prev=[...this.keys.keys()].find(k=>k!==n)!;
+   if(Math.abs(prev-n)<=7){
+    const r={channel:7,n:n+12};this.start(r,v*.62);a.push(r);
+   }
+  }
+  if(m.id==='balancier'&&this.keys.size===2){
+   const pair=[...this.keys.keys()].sort((a,b)=>a-b);
+   const tremolo=(i:number)=>{
+    if(token!==this.phrase||this.keys.size!==2||i>=10)return;
+    const k=pair[i%2];this.spark(k,this.keys.get(k)!.v*(.47-.032*i),75);
+    this.later(92+2*i*i,()=>tremolo(i+1));
+   };
+   this.later(255,()=>tremolo(0));
+  }
   if(m.id==='felt'&&n>=48&&n<=84&&v<78){const r={channel:7,n};this.start(r,v*.94*Math.min(1,(78-v)/32));a.push(r);}
   if(m.id==='cinema'&&n>=48){
    const fifth=[...this.chord].some(k=>(k-n+120)%12===7)&&![...this.chord].some(k=>[6,8].includes((k-n+120)%12));
@@ -62,11 +122,21 @@ export class NativeMorph{
   // MIDI echo is a transposed-in-time copy of the exact key, never a new melody.
   if(m.echo>0&&m.delay>0){for(let i=1;i<=2;i++){const t=setTimeout(()=>{this.echoes.delete(t);if(this.profile?.id!==m.id)return;const r={channel:5,n};this.start(r,Math.max(1,byte(v*m.echo**i)));const end=setTimeout(()=>{this.echoes.delete(end);this.end(r);},180);this.echoes.add(end);},m.delay*1000*i);this.echoes.add(t);}}
  }
- off(n:number){const k=this.keys.get(n);this.keys.delete(n);if(this.solo&&this.owner===n)this.endSolo();
+ off(n:number){const k=this.keys.get(n);this.keys.delete(n);
+ if(k&&this.rain){
+  const rain=this.rain,now=performance.now();rain.first??=now;
+  if(!this.keys.size){
+   this.rain=null;
+   if(now-rain.first<150)rain.notes.forEach((pitch,i)=>this.later(65+i*(155-65*this.mix),()=>{
+    if(this.phrase===rain.token)this.spark(pitch<=96?pitch+12:pitch,rain.v*(.55-.07*i),150);
+   }));
+  }
+ }
+ if(this.solo&&this.owner===n)this.endSolo();
  if(k&&this.profile?.id==='ether'&&performance.now()-k.at<170&&this.gap>100)this.spark(n+(this.mix>.6&&n>=48&&n<=80?12:0),k.v*.45,85);
  this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
  sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4,6])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
- panic(){this.keys.clear();this.chord.clear();this.lastAttack=-Infinity;this.groupStart=-Infinity;this.density=0;this.solo=null;this.envelope=1;this.phrase++;this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6,7]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
+ panic(){this.memory=[];this.pulseKey=null;this.rain=null;this.keys.clear();this.chord.clear();this.lastAttack=-Infinity;this.groupStart=-Infinity;this.density=0;this.solo=null;this.envelope=1;this.phrase++;this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6,7]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
 

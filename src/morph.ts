@@ -22,7 +22,7 @@ export function transformedNotes(n:number,v:number,m:Morph){
 export function blend(x:number){const t=unit(x);return {original:Math.cos(t*Math.PI/2),morph:Math.sin(t*Math.PI/2)};}
 // Native MIDI mapping only. Software delay / octave / pad are generated separately.
 export function nativeSettings(m:Morph,mix:number){return {voice:m.voice,volume:100,pan:64,expression:byte(110*blend(mix).morph),reverb:byte(m.reverb),chorus:byte(m.chorus),brightness:byte(m.brightness)};}
-export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string')m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<6)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
+export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string')m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<12)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
 
 export const INSTRUMENTS:Morph[]=MORPHS.map((m,i)=>{
  const [name,description,voice,color]=([
@@ -35,3 +35,17 @@ export const INSTRUMENTS:Morph[]=MORPHS.map((m,i)=>{
  ] as const)[i];
  return {...m,voice,name,description,color,strings:0,octave:0,echo:0,delay:0,velocity:i===0?.85:1};
 });
+
+// Keep the historic six bases intact for old JSON takes and recipes.
+const scenes=[
+ ['archipel','Arpège','Tiens un accord de trois notes. Le vibraphone en parcourt les îles.','bosendorfer','vibraphone',54,49,4],
+ ['pluie','Cascade','Relâche un accord ensemble. Ses notes retombent de l’aigu vers le grave.','cfx','dx',62,67,13],
+ ['vestige','Mémoire','Joue trois à cinq notes séparées, puis laisse le silence les rappeler plus haut.','stage','cfx',49,56,19],
+ ['pulsar','Ostinato','Tiens une basse et improvise au-dessus. Une pulsation ternaire prend racine.','pop','stage',63,27,6],
+ ['aurore','Legato','Lie deux notes du médium sans lever le premier doigt. Une octave de cordes suit la mélodie.','bosendorfer','strings',44,61,3],
+ ['balancier','Trémolo','Garde exactement deux touches enfoncées. Leurs reflets alternent et ralentissent.','dx','harpsichord',59,36,22]
+] as const;
+for(const [id,name,description,voice,color,brightness,reverb,chorus] of scenes){
+ INSTRUMENTS.push({...INSTRUMENTS[0],id,name,description,voice,color,brightness,reverb,chorus,velocity:1});
+}
+export const CATALOG=[...MORPHS,...INSTRUMENTS.slice(MORPHS.length)];
