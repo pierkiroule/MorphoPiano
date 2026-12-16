@@ -1,3 +1,4 @@
+import {discoverInputs} from './edition';
 import React,{useState,useEffect,useRef} from 'react';
 import {MORPHS} from './morph';
 import {ATELIER} from './sunset';
@@ -17,7 +18,7 @@ export function WorkPanel(p:Props){
  const file=useRef<HTMLInputElement>(null);
  function selectDevice(id:string){setDevice(id);let confirmed=false;try{confirmed=sessionStorage.getItem('pianorizon-loopoff:'+id)==='yes';}catch{}setLoopOff(confirmed);}
  function confirmLoopOff(value:boolean){setLoopOff(value);if(!device)return;try{if(value)sessionStorage.setItem('pianorizon-loopoff:'+device,'yes');else sessionStorage.removeItem('pianorizon-loopoff:'+device);}catch{}}
- async function getDevices(ask=false){if(detecting.current||lock)return;detecting.current=true;setReading(true);try{const {discoverInputs}=await import('./edition');const a=await discoverInputs(ask);if(!active.current)return;setPorts(a);const found=choosePianoAudio(a);if(found){selectDevice(found.deviceId);setNotice('');}else if(a.some(d=>d.label)){if(!a.some(d=>d.deviceId===device)){selectDevice('');}setNotice('Choisis l’entrée USB de ton piano.');}else{selectDevice('');setNotice(ask?'Entrée USB non identifiable. Vérifie le câble et les permissions audio.':'');}}catch(e){if(ask&&active.current)setNotice(String(e));}finally{detecting.current=false;if(active.current)setReading(false);}}
+ async function getDevices(ask=false){if(detecting.current||lock)return;detecting.current=true;setReading(true);try{const a=await discoverInputs(ask);if(!active.current)return;setPorts(a);const found=choosePianoAudio(a);if(found){selectDevice(found.deviceId);setNotice('');}else if(a.some(d=>d.label)){if(!a.some(d=>d.deviceId===device)){selectDevice('');}setNotice('Choisis l’entrée USB de ton piano.');}else{selectDevice('');setNotice(ask?'Entrée USB non identifiable. Vérifie le câble et les permissions audio.':'');}}catch(e){if(ask&&active.current)setNotice(String(e));}finally{detecting.current=false;if(active.current)setReading(false);}}
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{if(ready&&!lock)void getDevices();},[ready]);
 
