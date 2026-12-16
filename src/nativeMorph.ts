@@ -1,5 +1,4 @@
-// Experimental native CLP-825 path. The player must disable Local Control
-// manually before connecting. Channels 2, 3, 4, 5, 6 are reserved by this session.
+// Native CLP-825 path. PianoMidi sends Local Control OFF before routing. Channels 2, 3, 4, 5, 6 are reserved by this session.
 import type {PianoMidi} from './midi.ts';
 import {YAMAHA_VOICES} from './yamaha.ts';
 import {blend,byte,transformedNotes,type Morph} from './morph.ts';
@@ -35,3 +34,4 @@ export class NativeMorph{
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
  panic(){this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
+

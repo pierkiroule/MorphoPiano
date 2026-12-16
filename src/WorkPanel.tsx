@@ -2,22 +2,29 @@ import React,{useState,useEffect,useRef} from 'react';
 import {MORPHS} from './morph';
 import {ATELIER} from './sunset';
 import {MASTER_PRESETS,type MasterSettings} from './mastering';
+import {choosePianoAudio} from './usbPiano';
 import type {Study} from './collection';
 import {cleanClip,cleanWork,splitClip,remorph,workDuration,midiFile,uid,type Work,type Clip,type Note} from './score';
-type Props={studies:Study[];work:Work;change:(w:Work)=>void;undo:()=>void;canUndo:boolean;ready:boolean;native:boolean;busy:boolean;recording:boolean;play:(clips:Clip[],device?:string)=>Promise<void>;stop:()=>void;replace:(id:string)=>void;view:'atelier'|'edition';position:number;message:string;hasMaster:boolean;masterInfo:{title:string;rawPeak:number;peak?:number;rate:number;channels:number;seconds:number}|null;settings:MasterSettings;onSettings:(s:MasterSettings)=>void;processedReady:boolean;auditioned:boolean;prepareMaster:()=>void;listenMaster:(raw:boolean)=>void;exportMaster:()=>void;exportMP3:()=>void;exportVideo:()=>void;encoding:boolean};
+type Props={studies:Study[];work:Work;change:(w:Work)=>void;undo:()=>void;canUndo:boolean;ready:boolean;busy:boolean;recording:boolean;play:(clips:Clip[],device?:string)=>Promise<void>;stop:()=>void;replace:(id:string)=>void;view:'atelier'|'edition';position:number;message:string;hasMaster:boolean;masterInfo:{title:string;rawPeak:number;peak?:number;rate:number;channels:number;seconds:number}|null;settings:MasterSettings;onSettings:(s:MasterSettings)=>void;processedReady:boolean;auditioned:boolean;prepareMaster:()=>void;listenMaster:(raw:boolean)=>void;exportMaster:()=>void;exportMP3:()=>void;exportVideo:()=>void;encoding:boolean};
 const secs=(ms:number)=>(ms/1000).toFixed(1)+' s';
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 const slug=(s:string)=>s.replace(/[^\p{L}\p{N}_ -]/gu,'').trim().slice(0,60)||'pianOrizon';
 export function WorkPanel(p:Props){
- const {work,change,busy,recording,ready,native,view}=p;
+ const {work,change,busy,recording,ready,view}=p;
  const [selected,setSelected]=useState(''),[noteId,setNoteId]=useState(''),[cut,setCut]=useState(0),[ports,setPorts]=useState<MediaDeviceInfo[]>([]),[device,setDevice]=useState(''),[loopOff,setLoopOff]=useState(false),[notice,setNotice]=useState(''),[reading,setReading]=useState(false);
  const [scope,setScope]=useState('all');const capturedClips=scope==='all'?work.clips:work.clips.filter(c=>c.id===scope);const captureDuration=workDuration({...work,clips:capturedClips});
+ const detecting=useRef(false),active=useRef(true);
  const file=useRef<HTMLInputElement>(null),clip=work.clips.find(c=>c.id===selected)??work.clips[0],index=clip?work.clips.indexOf(clip):-1,note=clip?.notes.find(n=>n.id===noteId),lock=busy||recording;
  useEffect(()=>{setNoteId('');setCut(0);},[clip?.id]);
  function patch(c:Clip){change({...work,clips:work.clips.map(x=>x.id===c.id?c:x)});}
  function replaceNote(next:Note|null){if(!clip||!note)return;const updated=cleanClip({...clip,notes:clip.notes.flatMap(n=>n.id===note.id?(next?[next]:[]):[n])});if(updated)patch(updated);if(!next)setNoteId('');}
  function move(d:number){if(index<0||index+d<0||index+d>=work.clips.length)return;const list=[...work.clips];[list[index],list[index+d]]=[list[index+d],list[index]];change({...work,clips:list});}
- async function getDevices(){setReading(true);setLoopOff(false);try{const {listInputs}=await import('./edition');const a=await listInputs();setPorts(a);setDevice(a.find(d=>/yamaha|clavinova|clp/i.test(d.label))?.deviceId??'');setNotice(a.length?'Sélectionne l’entrée USB du piano, jamais le microphone par défaut.':'Aucune entrée identifiable. Autorise l’audio dans les paramètres du navigateur.');}catch(e){setNotice(String(e));}finally{setReading(false);}}
+ function selectDevice(id:string){setDevice(id);let confirmed=false;try{confirmed=sessionStorage.getItem('pianorizon-loopoff:'+id)==='yes';}catch{}setLoopOff(confirmed);}
+ function confirmLoopOff(value:boolean){setLoopOff(value);if(!device)return;try{if(value)sessionStorage.setItem('pianorizon-loopoff:'+device,'yes');else sessionStorage.removeItem('pianorizon-loopoff:'+device);}catch{}}
+ async function getDevices(ask=false){if(detecting.current||lock)return;detecting.current=true;setReading(true);try{const {discoverInputs}=await import('./edition');const a=await discoverInputs(ask);if(!active.current)return;setPorts(a);const found=choosePianoAudio(a);if(found){selectDevice(found.deviceId);setNotice('');}else if(a.some(d=>d.label)){if(!a.some(d=>d.deviceId===device)){selectDevice('');}setNotice('Choisis l’entrée USB de ton piano.');}else{selectDevice('');setNotice(ask?'Entrée USB non identifiable. Vérifie le câble et les permissions audio.':'');}}catch(e){if(ask&&active.current)setNotice(String(e));}finally{detecting.current=false;if(active.current)setReading(false);}}
+ useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+ useEffect(()=>{if(view==='edition'&&ready&&!lock)void getDevices();},[view,ready]);
+
  async function importWork(f:File|undefined){if(!f)return;try{if(f.size>20*1024*1024)throw Error('Fichier trop volumineux.');const w=cleanWork(JSON.parse(await f.text()));if(!w)throw Error('Partition pianOrizon invalide.');change(w);setSelected('');setNotice('Œuvre importée.');}catch(e){setNotice(String(e));}finally{if(file.current)file.current.value='';}}
  const total=workDuration(work),maxPitch=clip?Math.max(72,...clip.notes.map(n=>n.n)):72,minPitch=clip?Math.min(48,...clip.notes.map(n=>n.n)):48;
  return <section className="work-panel" aria-label={view==='atelier'?'Escales musicales':'Éditions'}>
@@ -25,7 +32,7 @@ export function WorkPanel(p:Props){
  <label className="work-title">Titre de l’œuvre<input aria-label="Titre de l’œuvre" maxLength={80} disabled={lock} value={work.title} onChange={e=>change({...work,title:e.target.value})}/></label>
  <div className="work-actions"><button disabled={!work.clips.length||lock} onClick={()=>download(new Blob([JSON.stringify(work)],{type:'application/json'}),slug(work.title)+'.morpho.json')}>Sauvegarder</button><button disabled={lock} onClick={()=>file.current?.click()}>Ouvrir</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importWork(e.target.files?.[0])}/><button disabled={!work.clips.length||lock} onClick={()=>download(new Blob([midiFile(work.clips)],{type:'audio/midi'}),slug(work.title)+'.mid')}>MIDI standard</button></div>
  <div className="work-transport"><button className="primary" disabled={!ready||!work.clips.length||lock} onClick={()=>void p.play(work.clips)}>Tout écouter</button><button disabled={!busy} onClick={p.stop}>Arrêter</button>{busy&&<span>{secs(p.position)}</span>}</div>
- {!ready&&<p className="work-help">Connecte ton piano dans Orizons pour écouter ou produire. Tu peux modifier tes traces dès maintenant.</p>}
+ {!ready&&<p className="work-help">Connecte ton piano pour écouter ou produire. Tu peux modifier tes traces dès maintenant.</p>}
  {view==='atelier'?<>
  {!clip?<div className="work-empty">Joue dans Orizons, puis conserve ton improvisation. Elle apparaîtra ici.</div>:<>
  <div className="clip-timeline">{work.clips.map((c,i)=><button disabled={lock} key={c.id} onClick={()=>setSelected(c.id)} className={clip.id===c.id?'selected':''}><span>{String(i+1).padStart(2,'0')}</span><strong>{c.name}</strong><small>{secs(c.duration)} · {c.notes.length} notes</small></button>)}</div>
@@ -42,10 +49,12 @@ export function WorkPanel(p:Props){
  </>:<div className="clip-editor edition-editor">
  <div className="master-step"><h3>1 · Capturer</h3><p>Le piano rejoue ton MIDI. Aucun retour audio logiciel pendant la capture.</p>
  <label>Improvisation à produire<select value={scope} disabled={lock} onChange={e=>setScope(e.target.value)}><option value="all">Œuvre complète</option>{work.clips.map(c=><option key={c.id} value={c.id}>{c.name} · {secs(c.duration)}</option>)}</select></label>
- <button disabled={lock||reading} onClick={()=>void getDevices()}>Rechercher l’entrée audio USB</button>
- {ports.length>0&&<select aria-label="Entrée audio d’édition" disabled={lock} value={device} onChange={e=>{setDevice(e.target.value);setLoopOff(false);}}><option value="">Choisir une entrée</option>{ports.map(d=><option key={d.deviceId} value={d.deviceId}>{d.label||'Entrée '+d.deviceId.slice(0,5)}</option>)}</select>}
- <label className="local-check"><input type="checkbox" disabled={lock} checked={loopOff} onChange={e=>setLoopOff(e.target.checked)}/>Audio Loopback OFF confirmé sur le piano. Aucun retour USB ou monitoring système actif.</label>
- <button className="primary" disabled={lock||!ready||!native||!device||!loopOff||!capturedClips.length||captureDuration>180000} onClick={()=>void p.play(capturedClips,device)}>Capturer le son natif</button>
+ {device&&<div className="usb-audio-ready"><span>Entrée USB détectée</span><strong>{ports.find(d=>d.deviceId===device)?.label||'Piano USB'}</strong></div>}
+ {!device&&<><button disabled={lock||reading||!ready} onClick={()=>void getDevices(true)}>{reading?'Détection…':'Autoriser / détecter l’audio USB'}</button><small>Si le navigateur demande l’accès audio, autorise-le pour identifier l’entrée USB. Aucun son n’est enregistré à cette étape.</small></>}
+ {ports.some(d=>d.label)&&<details className="usb-help"><summary>Changer l’entrée USB</summary><select aria-label="Entrée audio d’édition" disabled={lock} value={device} onChange={e=>selectDevice(e.target.value)}><option value="">Choisir une entrée</option>{ports.filter(d=>d.label).map(d=><option key={d.deviceId} value={d.deviceId}>{d.label}</option>)}</select></details>}
+ {device&&<label className="local-check"><input type="checkbox" disabled={lock} checked={loopOff} onChange={e=>confirmLoopOff(e.target.checked)}/>Audio Loopback OFF · confirmé sur le piano.</label>}
+ {device&&!loopOff&&<small>Sur le CLP-825, maintiens DEMO/SONG et PIANO/VOICE, puis appuie sur C6. Ne laisse aucun monitoring système actif. À confirmer une fois par session.</small>}
+ <button className="primary" disabled={lock||!ready||!device||!loopOff||!capturedClips.length||captureDuration>180000} onClick={()=>void p.play(capturedClips,device)}>Capturer le son natif</button>
  {captureDuration>180000&&<small>Limite de 3 minutes par capture. Sélectionne une trace plus courte.</small>}
  {p.masterInfo&&<div className="master-meta"><strong>{p.masterInfo.title}</strong><small>{p.masterInfo.seconds.toFixed(1)} s · {p.masterInfo.rate/1000} kHz · {p.masterInfo.channels===2?'Stéréo':'Mono'} · crête brute {(20*Math.log10(p.masterInfo.rawPeak)).toFixed(1)} dBFS</small><span className="master-meter"><i style={{width:Math.min(100,p.masterInfo.rawPeak*100)+'%'}}/></span><button disabled={lock} onClick={()=>p.listenMaster(true)}>Écouter l’original capturé</button></div>}
  </div>

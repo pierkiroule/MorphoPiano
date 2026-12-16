@@ -30,7 +30,7 @@ export class Take{
  off(n:number,now:number){const a=this.active.get(n);if(a){a.d=Math.max(1,this.time(now)-a.t);this.active.delete(n);}}
  pedal(on:boolean,now:number){if(on===this.lastPedal)return;this.lastPedal=on;this.pedals.push({t:this.time(now),on});}
  configure(morph:Morph,mix:number,now:number){const key=JSON.stringify(morph),x=Math.round(unit(mix)*1000)/1000;if(key===this.lastKey&&Math.abs(x-this.lastMix)<.0005)return;this.lastKey=key;this.lastMix=x;const t=this.time(now);if(this.settings.length<20000)this.settings.push({t,morph:{...morph},mix:x});}
- finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;const last=Math.max(this.notes.reduce((max,n)=>Math.max(max,n.t+n.d),1),this.pedals.reduce((max,p)=>Math.max(max,p.t),0));const duration=Math.min(this.limit,end,last+500);return cleanClip({id:uid(),name,duration,notes:this.notes,pedals:this.pedals.filter(p=>p.t<=duration),settings:this.settings.filter(s=>s.t<=duration)});}
+ finish(now:number,name='Improvisation'):Clip|null{const end=Math.max(1,this.time(now));for(const n of this.active.keys())this.off(n,now);if(this.lastPedal)this.pedal(false,now);if(!this.notes.length)return null;const last=Math.max(this.notes.reduce((max,n)=>Math.max(max,n.t+n.d),1),this.pedals.reduce((max,p)=>Math.max(max,p.t),0));const gestureEnd=this.settings.reduce((max,s)=>s.t<=last+3500?Math.max(max,s.t):max,0);const duration=Math.min(this.limit,end,Math.max(last,gestureEnd)+500);return cleanClip({id:uid(),name,duration,notes:this.notes,pedals:this.pedals.filter(p=>p.t<=duration),settings:this.settings.filter(s=>s.t<=duration)});}
 }
 export function workDuration(w:Work){return w.clips.reduce((a,c)=>a+c.duration,0);}
 export function sequence(clips:Clip[]):Event[]{
@@ -53,3 +53,4 @@ export function midiFile(clips:Clip[]):Uint8Array{
  track.push(0,255,47,0);const len=track.length;
  return Uint8Array.from([77,84,104,100,0,0,0,6,0,0,0,1,1,244,77,84,114,107,(len>>>24)&255,(len>>>16)&255,(len>>>8)&255,len&255,...track]);
 }
+

@@ -8,6 +8,16 @@ export function wav24(pcm:PCM):Blob{
  return new Blob([buffer],{type:'audio/wav'});
 }
 export async function listInputs(){if(!navigator.mediaDevices?.enumerateDevices)throw Error('USB Audio indisponible.');return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications');}
+export async function discoverInputs(askPermission=false){
+ let devices=await listInputs();
+ if(askPermission&&!devices.some(d=>d.label)){
+  // Explicit user action only; the browser may require audio-input permission
+  // before revealing labels. Never connect this permission probe or store audio.
+  const permission=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  try{devices=await listInputs();}finally{permission.getTracks().forEach(t=>t.stop());}
+ }
+ return devices;
+}
 export function download(data:Blob,name:string){const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 export async function captureEdition(id:string,replay:()=>Promise<void>,signal:AbortSignal,tail=3500):Promise<PCM>{
  if(!id)throw Error('Choisis explicitement une entrée audio USB.');if(signal.aborted)throw new DOMException('Interrompu','AbortError');

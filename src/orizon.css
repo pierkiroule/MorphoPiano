@@ -29,3 +29,21 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .master-sliders{display:grid;gap:12px;padding:12px 0}
 .master-sliders label>span{display:flex;justify-content:space-between;align-items:baseline}
 .master-sliders input{width:100%;accent-color:var(--edition,#ccbca5)}
+/* Yamaha-only instrument connection; one action, no virtual keyboard. */
+.usb-session{margin:18px 0 0;padding:16px 18px;border:1px solid #ffffff20;background:linear-gradient(115deg,#ffffff06,#ffffff02);border-radius:14px;display:grid;gap:12px}
+.usb-top,.usb-connected,.usb-signal{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.usb-top h2{font-size:clamp(20px,4vw,27px);font-weight:500;letter-spacing:-.04em;margin:4px 0}
+.usb-top p,.usb-status{margin:0;color:#a9a8b2;font-size:12px;line-height:1.55}
+.usb-kicker{color:var(--edition);font-size:10px;letter-spacing:.13em}
+.usb-top .primary{white-space:nowrap;flex-shrink:0}
+.usb-session.is-ready{padding:10px 14px;background:#ffffff03;border-color:#ffffff15}
+.usb-signal{justify-content:flex-start;min-width:0}.usb-signal i{width:9px;height:9px;flex-shrink:0;border-radius:50%;background:#a6d9bb;box-shadow:0 0 9px #a6d9bb70}
+.usb-signal span{display:grid;gap:3px;min-width:0}.usb-signal strong{font-size:12px;font-weight:600;overflow-wrap:anywhere}.usb-signal small{color:#a6b0aa;font-size:10px}
+.usb-connected button{font-size:11px;min-height:36px;padding:7px 12px}
+.usb-help{border:0;border-top:1px solid #ffffff13;border-radius:0;padding:10px 0 0;color:#999aa5;font-size:11px}
+.usb-help p{margin:9px 0}.usb-help a{color:var(--edition);font-size:11px}
+.usb-ports{display:grid;grid-template-columns:1fr 1fr;gap:10px}.usb-ports label{display:grid;gap:5px;font-size:11px;min-width:0}.usb-ports select,.usb-help select{width:100%;margin-top:5px;background:#171820;color:#eee;border:1px solid #ffffff25;border-radius:8px;padding:10px 8px;min-height:42px}
+.usb-ports button{grid-column:1/-1}
+.usb-audio-ready{display:grid;gap:5px;border:1px solid #ffffff16;padding:10px 14px;border-radius:10px}.usb-audio-ready span,.pedal-hint{font-size:11px;color:#a6b0aa}.usb-audio-ready strong{font-size:13px;font-weight:550}
+.pedal-hint{text-align:center;line-height:1.5}
+@media(max-width:420px){.usb-session{padding:12px;gap:10px}.usb-top{gap:8px}.usb-top .primary{padding:9px 14px}.usb-top h2{font-size:21px}.usb-top p{font-size:11px}.usb-ports{grid-template-columns:1fr}}
