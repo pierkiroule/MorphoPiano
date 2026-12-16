@@ -14,7 +14,7 @@ export const YAMAHA_VOICES=[
 ] as const;
 export type YamahaVoice=typeof YAMAHA_VOICES[number]['id'];
 export type PianoVoice=Extract<YamahaVoice,'cfx'|'bosendorfer'|'pop'|'stage'|'dx'>;
-export type YamahaSettings={voice:PianoVoice;volume:number;pan:number;expression:number;reverb:number;chorus:number;brightness:number};
+export type YamahaSettings={voice:YamahaVoice;volume:number;pan:number;expression:number;reverb:number;chorus:number;brightness:number};
 export const MIDI_CONTROLS={volume:7,pan:10,expression:11,reverb:91,chorus:93,brightness:74,damper:64,soft:67} as const;
 export const ccValue=(v:number)=>Math.max(0,Math.min(127,Math.round(Number.isFinite(v)?v:64)));
 export function effectiveSettings(settings:YamahaSettings,flags:{reverb:boolean;patine:boolean;texture:boolean},presence=1):YamahaSettings{

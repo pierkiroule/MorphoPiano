@@ -7,21 +7,21 @@ type Routed={channel:number;n:number};
 export class NativeMorph{
  private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
  private values=new Map<string,number>();private profile:Morph|null=null;private mix=.8;private sustained=false;private held=new Set<number>();private deferred=new Set<number>();
- private midi:PianoMidi;
+ private midi:PianoMidi;private noteCount=0;
  constructor(midi:PianoMidi){this.midi=midi;}
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
  configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
-  for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);this.cc(ch,10,64);}
+  for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
   const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,115*b.morph*Math.sqrt(fusion));this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);this.cc(5,11,115*b.morph);this.cc(5,74,m.brightness);this.cc(5,91,m.reverb);this.cc(5,93,m.chorus);
  }
  private start(note:Routed,v:number){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs)this.send([144+note.channel-1,note.n,Math.max(1,byte(v))]);this.refs.set(key,refs+1);}
  private end(note:Routed){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(refs<=1){this.refs.delete(key);this.send([128+note.channel-1,note.n,0]);}else this.refs.set(key,refs-1);}
- on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;this.release(n);this.held.add(n);
+ on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;this.release(n);this.held.add(n);if(m.drift){const d=Math.sin(++this.noteCount*.31)*m.drift*25;for(const ch of [3,4,5,6])this.cc(ch,10,64+48*(m.pan??0)+d);}
   const a:Routed[]=[{channel:2,n}];this.start(a[0],v);
   for(const p of transformedNotes(n,v,m)){const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
   if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
@@ -33,5 +33,5 @@ export class NativeMorph{
  off(n:number){this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
  sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4,6])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
- panic(){for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
+ panic(){this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
