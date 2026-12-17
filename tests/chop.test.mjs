@@ -22,3 +22,20 @@ test('One stereo bar at 120 BPM keeps every pad and limits overlapping voices',(
  assert.equal(loud.frames,115200);
  assert.ok(loud.peak<=.921&&loud.channels[1].every(x=>Math.abs(x)<.921));
 });
+import {padAt,editPad,renderPad} from '../src/chop.ts';
+test('Local trim and pitch leave neighboring pads, step grid and bar length intact',()=>{
+ const base=buildKit(audio,true);
+ const k=editPad(base,0,{start:50,end:1050,pitch:12,gain:50});
+ assert.deepEqual(padAt(k,1),padAt(base,1));
+ assert.equal(renderPad(audio,k,0)[1].length,500);
+ assert.equal(renderBar(audio,k).frames,96000);
+ assert.deepEqual(readKit(audio,JSON.parse(JSON.stringify(k))),k);
+ assert.deepEqual(k.rows,base.rows);
+});
+test('Rendered pad and WAV use identical filtering, reverse and decay',()=>{
+ const k=editPad(buildKit(audio,true),0,{reverse:true,decay:80,tone:55});
+ const hit=renderPad(audio,k,0)[1];
+ assert.equal(hit[200],0);
+ assert.ok(hit[11700]>0&&hit[11700]<.8);
+ assert.deepEqual(renderBar(audio,k).channels[1].slice(0,12000),hit);
+});

@@ -1,4 +1,5 @@
-export type Kit={cuts:number[];rows:number[];bpm:number};
+export type Pad={start:number;end:number;pitch:number;gain:number;tone:number;decay:number;reverse:boolean};
+export type Kit={pads?:Pad[];cuts:number[];rows:number[];bpm:number};
 type Audio=Pick<AudioBuffer,'sampleRate'|'length'|'numberOfChannels'|'getChannelData'>;
 export const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(n,b));
 export function buildKit(b:Audio,even=false):Kit{
@@ -34,23 +35,54 @@ export function readKit(b:Audio,raw?:Kit):Kit{
  if(raw?.cuts?.length===9&&raw.cuts[0]===0&&raw.cuts[8]===b.length&&
  raw.cuts.every((v,i)=>Number.isInteger(v)&&(!i||v>raw.cuts[i-1]))&&
  raw.rows?.length===8&&raw.rows.every(v=>Number.isInteger(v)&&v>=0&&v<=65535)&&
- Number.isFinite(raw.bpm)&&raw.bpm>=50&&raw.bpm<=200)return raw;
+ Number.isFinite(raw.bpm)&&raw.bpm>=50&&raw.bpm<=200)return raw.pads?{...raw,pads:raw.rows.map((_,i)=>padAt(raw,i))}:raw;
  return buildKit(b);
 }
-export function bounds(k:Kit,i:number,rate:number){
- const start=k.cuts[i],len=Math.min(k.cuts[i+1]-start,Math.round(rate*240/k.bpm));
- return {start,len,fade:Math.max(1,Math.min(Math.floor(len/3),Math.round(rate*.003)))};
+export function padAt(k:Kit,i:number):Pad{
+ const a=k.cuts[i],b=k.cuts[i+1],p=k.pads?.[i];
+ const val=(v:number|undefined,f:number,l:number,h:number)=>Number.isFinite(v)?clamp(v!,l,h):f;
+ const start=Math.round(val(p?.start,a,a,b-1));
+ return {start,end:Math.round(val(p?.end,b,start+1,b)),pitch:val(p?.pitch,0,-12,12),
+ gain:val(p?.gain,100,0,150),tone:val(p?.tone,100,0,100),decay:val(p?.decay,100,0,100),reverse:p?.reverse===true};
+}
+export function editPad(k:Kit,i:number,patch:Partial<Pad>):Kit{
+ const pads=k.rows.map((_,j)=>padAt(k,j));
+ pads[i]={...pads[i],...patch};
+ const next={...k,pads};
+ pads[i]=padAt(next,i);
+ return next;
+}
+// Identical sample processing for finger hits, sequencer and WAV bounce.
+export function renderPad(b:Audio,k:Kit,i:number){
+ const p=padAt(k,i),step=2**(p.pitch/12),rate=b.sampleRate;
+ const n=Math.max(1,Math.min(Math.ceil((p.end-p.start)/step),Math.round(rate*240/k.bpm)));
+ const fade=Math.max(1,Math.min(Math.floor(n/3),Math.round(rate*.003)));
+ const alpha=p.tone===100?1:1-Math.exp(-2*Math.PI*180*100**(p.tone/100)/rate);
+ const attenuation=Math.exp(-9*(1-p.decay/100)/n);
+ return Array.from({length:b.numberOfChannels},(_,ch)=>{
+   const src=b.getChannelData(ch),out=new Float32Array(n);
+   let low=0,gain=p.gain/100;
+   for(let j=0;j<n;j++){
+     const x=clamp(p.reverse?p.end-1-j*step:p.start+j*step,p.start,p.end-1);
+     const a=Math.floor(x),y=src[a]+(src[Math.min(a+1,p.end-1)]-src[a])*(x-a);
+     low+=alpha*(y-low);
+     out[j]=low*gain*Math.min(1,j/Math.max(1,fade*.25),(n-1-j)/fade);
+     gain*=attenuation;
+   }
+   return out;
+ });
 }
 export function renderBar(b:Audio,k:Kit){
  const rate=b.sampleRate,frames=Math.round(rate*240/k.bpm);
+ const sounds=k.rows.map((m,i)=>m?renderPad(b,k,i):null);
  let peak=0;
  const channels=Array.from({length:b.numberOfChannels},(_,c)=>{
-  const src=b.getChannelData(c),out=new Float32Array(frames);
+  const out=new Float32Array(frames);
   k.rows.forEach((mask,i)=>{
-   const {start,len,fade}=bounds(k,i,rate);
+   const src=sounds[i]?.[c];if(!src)return;
    for(let step=0;step<16;step++)if(mask&(1<<step)){
     const at=Math.round(frames*step/16);
-    for(let j=0;j<len;j++)out[(at+j)%frames]+=src[start+j]*Math.min(1,j/Math.max(1,fade*.25),(len-1-j)/fade);
+    for(let j=0;j<src.length;j++)out[(at+j)%frames]+=src[j];
    }
   });
   for(const x of out)peak=Math.max(peak,Math.abs(x));

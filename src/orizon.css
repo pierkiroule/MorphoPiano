@@ -181,3 +181,9 @@ body:has(.sheet[open]){overflow:hidden}
 .atelier-app .steps .now{box-shadow:inset 0 0 0 2px #fff}
 .atelier-app .steps .rowpad{position:sticky;left:0;background:#22232b;color:var(--edition)}
 .chopper small{color:#c3bec6}
+.chopper .padfx{background:#ffffff05;border:var(--hairline);border-radius:14px;padding:8px 12px}
+.chopper .padfx summary{font:500 15px/1.5 system-ui;color:var(--edition);padding:10px 0}
+.chopper .trim-line{display:flex;align-items:center;gap:4px}
+.chopper .trim-line label{flex:1;min-width:0}
+.atelier-app .trim-line button{padding:0;width:38px;min-height:40px;font-size:19px}
+.chopper .padfx label{font-variant-numeric:tabular-nums}
