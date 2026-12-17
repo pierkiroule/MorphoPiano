@@ -1,3 +1,6 @@
+import {Chopper} from './Chopper';
+import {bufferFor} from './sounds';
+import {padContext} from './air';
 import {listSounds,removeSound,type Sound} from './sounds';
 import {panel,layouts,toggle,tools,type Tool} from './panel';
 import {pickSound,prepareFiles,endLoop,airNote,configureAir,unlock,silence,mixAir,usesAir,skies,hints} from './air';
@@ -53,16 +56,18 @@ function App(){
  const [air,setAir]=useState<number>(skies[last?.air]?Number(last.air):0),[airLevel,setAirLevel]=useState<number>(Number.isFinite(last?.airLevel)?last.airLevel:.48);
  const [sounds,setSounds]=useState<Sound[]>([]),[soundId,setSoundId]=useState<string>(last?.soundId??'');
  const [readingSound,setReadingSound]=useState(false),[audioError,setAudioError]=useState('');
+ const [chopping,setChopping]=useState(false);
+ const clipBuffer=bufferFor(soundId),padAudio=padContext();
  const filePicker=useRef<HTMLInputElement>(null);
  useEffect(()=>{listSounds().then(setSounds).catch(()=>setAudioError('Stockage local indisponible.'))},[]);
  async function selectSound(id:string,file?:File){
-   if(busy||readingSound)return;
+   if(busy||readingSound)return false;
    setReadingSound(true);setAudioError('');
    try{
      const item=await pickSound(id,file);
      setSounds(old=>[item,...old.filter(x=>x.id!==item.id)]);
-     setSoundId(item.id);setAir(4);setAwake(true);
-   }catch(e){setAudioError((e as Error).message);}
+     setSoundId(item.id);setAir(4);setAwake(true);return true;
+   }catch(e){setAudioError((e as Error).message);return false;}
    finally{setReadingSound(false);}
  }
  const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:variant),air,airLevel,soundId:air===4?soundId:undefined}),[comparing,index,variant,air,airLevel,soundId]);
@@ -98,7 +103,7 @@ function App(){
  return()=>{cancelAnimationFrame(raf);ro.disconnect();d?.dispose();dance.current=null;};},[]);
  useEffect(()=>{try{localStorage.setItem('morphopiano-studies-v1',JSON.stringify(studies));}catch{}},[studies]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setImmersive(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
- useEffect(()=>{if(!busy&&ready)configureAir(profile);},[profile,busy,ready,awake]);
+ useEffect(()=>{if(!busy&&ready&&!chopping)configureAir(profile);},[profile,busy,ready,awake,chopping]);
  useEffect(()=>{if(transport.current)return;native.current?.configure(profile,mix);take.current?.configure(profile,mix,performance.now());},[profile,mix,ready]);
  useEffect(()=>{const hide=()=>{if(document.hidden)stop();};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
  function handleMidi(d:Uint8Array){if(!native.current||transport.current)return;const e=decodePianoMessage(d);if(!e)return;
@@ -159,7 +164,7 @@ function App(){
  function beginTake(now:number){if(take.current||transport.current)return;const w=workRef.current,old=w.clips.find(c=>c.id===replaceId.current),room=Math.min(180000,LIMIT_MS-workDuration(w)+(old?.duration??0));if(room<1000||(!old&&w.clips.length>=60)){setRecording(false);setWorkMessage('Mémoire pleine. Libère une prise dans Mon Studio.');return;}take.current=new Take(state.current.profile,state.current.mix,now,room);if(sustainDown.current)take.current.pedal(true,now);setRecording(true);setWorkMessage('Enregistrement en cours…');takeTimer.current=window.setTimeout(finishTake,room);}
  function discardTake(){take.current=null;window.clearTimeout(takeTimer.current);setRecording(false);replaceId.current=null;setReplaceLabel('');setWorkMessage('Trace effacée. Tu peux reprendre le jeu.');}
  function record(){if(recording){const saved=!!take.current;finishTake();if(saved)setView('edition');else setWorkMessage('');}else{silence();configureAir(state.current.profile);armed.current=true;setRecording(true);setWorkMessage('En attente de la première note…');}}
- function navigate(next:View){if(busy||readingSound)return;if(next==='edition'&&recording){if(held.current.size||sustainDown.current){setWorkMessage('Relâche les touches et la pédale pour quitter le jeu.');return;}finishTake();}setReference(null);setView(next);setImmersive(false);}
+ function navigate(next:View){if(busy||readingSound)return;setChopping(false);if(next==='edition'&&recording){if(held.current.size||sustainDown.current){setWorkMessage('Relâche les touches et la pédale pour quitter le jeu.');return;}finishTake();}setReference(null);setView(next);setImmersive(false);}
  function replace(id:string){replaceId.current=id;setReplaceLabel(workRef.current.clips.find(c=>c.id===id)?.name??'Clip');setView('play');setWorkMessage('Joue pour réenregistrer cette trace, puis conserve-la. L’ancienne version reste dans Annuler.');}
  function panicSound(){silence();native.current?.panic();held.current.clear();sustainDown.current=false;dance.current?.resetNotes();pulse.current=calm();}
  function applyEvent(e:Event){if(e.kind==='setting'){const i=Math.max(0,MORPHS.findIndex(m=>m.id===e.morph.id));const v={morph:e.morph,mix:e.mix,index:i};playArtRef.current=v;setPlayArt(v);native.current?.configure(e.morph,e.mix);}else if(e.kind==='on')noteOn(e.n,e.v);else if(e.kind==='off')noteOff(e.n);else if(e.kind==='pedal')sustain(e.on);else if(e.kind==='boundary'){sustain(false);for(const n of held.current)noteOff(n);}}
@@ -263,7 +268,11 @@ function App(){
  {message&&<p role="status" className="usb-status">{message}</p>}
  <details className="usb-help"><summary>Si le piano ne répond pas</summary><p>Utilise un câble USB de données et Chrome ou Edge compatible MIDI. Sur le CLP-825 : transmission canal 1, réception ALL, Control Change et Program Change actifs. Local Control est piloté automatiquement par MIDI. Si le piano reste muet après un débranchement brutal, réactive Local Control : DEMO/SONG + PIANO/VOICE, puis B3.</p><a href="https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf" target="_blank" rel="noreferrer">Référence MIDI Yamaha</a></details></>}
  </section></>}
- {view==='sky'&&<div className="sky">  <div className="sky-choice">{skies.map((name,i)=><button key={name} disabled={busy||readingSound} aria-pressed={i===air} onClick={()=>{
+ {view==='sky'&&chopping&&clipBuffer&&padAudio&&<>
+ <Chopper key={soundId} id={soundId} c={padAudio} b={clipBuffer} name={sounds.find(x=>x.id===soundId)?.name??'Boucle'} leave={()=>setChopping(false)}
+ useLoop={async file=>{const ok=await selectSound('',file);if(ok){setChopping(false);navigate('play');}return ok;}}/>
+ {audioError&&<p role="alert">{audioError}</p>}</>}
+ {view==='sky'&&!chopping&&<div className="sky">  <div className="sky-choice">{skies.map((name,i)=><button key={name} disabled={busy||readingSound} aria-pressed={i===air} onClick={()=>{
     setAudioError('');
     if(i===4){
       if(sounds.length)void selectSound(sounds.find(x=>x.id===soundId)?.id??sounds[0].id);
@@ -279,6 +288,13 @@ function App(){
   {readingSound&&<p role="status">Préparation du son…</p>}
   {audioError&&<p role="alert">{audioError}</p>}
   {air===4&&<>
+   {sounds.some(x=>x.id===soundId)&&<div className="chop-entry">
+    <strong>Drum Chopper•°</strong><p>Découpe le son sélectionné en 8 pads et compose une boucle.</p>
+    <button disabled={readingSound||recording} onClick={async()=>{
+     if(await selectSound(soundId)){silence();setChopping(true);dialog.current?.scrollTo(0,0);}
+    }}>Découper et séquencer</button>
+    {recording&&<small>Termine ta prise pour ouvrir le découpage.</small>}
+   </div>}
    {sounds.map(x=><div key={x.id} className="study-row">
     <button style={{overflowWrap:'anywhere'}} disabled={readingSound} aria-pressed={x.id===soundId} onClick={()=>void selectSound(x.id)}>{x.id===soundId?'✓ ':''}{x.name}</button>
     <button disabled={readingSound} aria-label={'Supprimer '+x.name} onClick={async()=>{

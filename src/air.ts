@@ -114,3 +114,5 @@ export async function mixAir(raw:PCM,events:Event[]){
  if(gain<1)for(const ch of raw.channels)for(let i=0;i<ch.length;i++)ch[i]*=gain;
  raw.peak=peak*gain;
 }
+
+export function padContext(){return ctx;}
