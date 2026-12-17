@@ -41,3 +41,19 @@ test('Standalone atmosphere starts at MIDI zero, only USB capture has preroll',a
   assert.deepEqual(starts.map(x=>Math.round(x*1000)),[100,300]);
  }finally{delete globalThis.OfflineAudioContext}
 });
+import {pianoMix} from '../src/air.ts';
+test('dry export needs no external file and offline mix never alters the piano',async()=>{
+ const piano={rate:44100,frames:1,channels:[Float32Array.of(.4),Float32Array.of(.2)],peak:.4,pianoOnly:true};
+ assert.equal(await pianoMix(piano,[{kind:'setting',morph:{air:4}}],false),piano);
+ globalThis.OfflineAudioContext=class{
+  destination={};
+  createGain(){return {gain:{setTargetAtTime(){}},connect(){return this}}}
+  createBuffer(){return {getChannelData:()=>new Float32Array(2)}}
+  async startRendering(){return {getChannelData:()=>Float32Array.of(.1)}}
+ };
+ try{
+ const mix=await pianoMix(piano,[{t:0,kind:'setting',morph:{air:1}}],true);
+ assert.equal(mix.pianoOnly,false);assert.equal(mix.channels[0][0],.5);
+ assert.equal(piano.pianoOnly,true);assert.equal(piano.channels[0][0],Math.fround(.4));
+ }finally{delete globalThis.OfflineAudioContext}
+});

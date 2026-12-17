@@ -174,3 +174,17 @@ export async function mixAir(raw:PCM,events:Event[],offset=.2){
 }
 
 export function padContext(){return ctx;}
+
+// Preserve the piano and decode optional files without opening an input or a live output.
+export async function pianoMix(piano:PCM,events:Event[],withAir:boolean){
+ if(!withAir||!usesAir(events))return piano;
+ const ids=new Set<string>();
+ for(const e of events)if(e.kind==='setting'&&e.morph.air===4)ids.add(e.morph.soundId??'');
+ for(const id of ids){
+  if(!id)throw Error('Fichier d’ambiance manquant.');
+  if(!bufferFor(id))await loadSound(new OfflineAudioContext(2,1,piano.rate),id);
+ }
+ const mix={...piano,pianoOnly:false,channels:piano.channels.map(ch=>ch.slice())};
+ await mixAir(mix,events);
+ return mix;
+}

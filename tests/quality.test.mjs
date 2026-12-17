@@ -28,3 +28,9 @@ test('Capture attenuates both MIDI banks without changing strike velocity and re
  assert.ok(log.some(([s,c,v])=>s===183&&c===7&&v===100));
  m.panic();
 });
+import {verifyStereo} from '../src/quality.ts';
+test('rejects mono, duplicated mono and missing channels but preserves genuine narrow stereo',()=>{
+ const l=Float32Array.from([.5,.4,-.2]);
+ for(const channels of [[l],[l,l.slice()],[l,new Float32Array(3)]])assert.throws(()=>verifyStereo(channels),/capture interrompue/);
+ assert.equal(verifyStereo([l,Float32Array.from([.5,.38,-.2])]).image,'Stéréo étroite');
+});

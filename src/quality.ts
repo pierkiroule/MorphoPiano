@@ -22,3 +22,11 @@ export function balanceCapture(pcm:{peak:number;channels:Float32Array[]}){
  for(const ch of pcm.channels)for(let i=0;i<ch.length;i++)ch[i]*=gain;
  pcm.peak*=gain;
 }
+
+export function verifyStereo(channels:Float32Array[]){
+ const input=inspectAudio(channels);
+ if(['Mono','Double mono','Canal manquant'].includes(input.image)){
+  throw Error(input.image+' · capture interrompue. Vérifie que l’entrée audio sélectionnée est celle du piano USB et que ton appareil transmet deux canaux distincts. Essaie un ordinateur si nécessaire.');
+ }
+ return input;
+}

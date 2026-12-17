@@ -73,7 +73,7 @@ export function WorkPanel(p:Props){
  <p>{!ready?'Connecte ton piano en USB pour enregistrer son timbre.':device?'Le piano rejoue ta prise. Une seconde lecture est possible si le niveau est trop fort.':'Autorise l’accès audio si demandé. Le piano rejouera ensuite ta prise.'}</p>
  {ready&&<><small>{device?'✓ '+(ports.find(d=>d.deviceId===device)?.label||'Entrée sélectionnée'):'Recherche automatique du piano USB'}</small>
  <button className="primary" disabled={lock||!clip||captureDuration>180000} onClick={()=>void capture()}>{reading?'Détection…':busy?'Capture en cours…':'Créer mon audio'}</button>
- <small>Coupe les autres sons et tout retour micro. Les effets et l’ambiance seront ajoutés après fermeture de l’entrée.</small>
+ <small>Coupe les autres sons et tout retour micro. Le piano est capturé seul en stéréo. Tu pourras ajouter l’ambiance après la capture.</small>
  {ports.some(d=>d.label)&&<details className="usb-help" open={manual}><summary>Entrée audio</summary>
  <select aria-label="Entrée audio du piano" disabled={lock} value={device} onChange={e=>{
    const id=e.target.value;selectDevice(id);setNotice('');

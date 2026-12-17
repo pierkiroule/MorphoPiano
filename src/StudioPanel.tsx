@@ -2,7 +2,7 @@ import {inspectAudio,dbPeak} from './quality';
 import React,{useEffect,useRef,useState} from 'react';
 import {automatic,level,effective,modes,type Recipe,type Listen} from './studio';
 import type {PCM} from './edition';
-type Props={raw:PCM;id:string;busy:boolean;live:boolean;start:(params:{current:Listen})=>void;stop:()=>void;render:(s:Listen['settings'])=>void;clear:()=>void;ready:boolean;hear:()=>void;save:(format:string,original:boolean)=>void};
+type Props={mix:(withAir:boolean)=>void;hasAir:boolean;separate:boolean;raw:PCM;id:string;busy:boolean;live:boolean;start:(params:{current:Listen})=>void;stop:()=>void;render:(s:Listen['settings'])=>void;clear:()=>void;ready:boolean;hear:()=>void;save:(format:string,original:boolean)=>void};
 export function Studio(p:Props){
  const key='pianorizon-recipe-'+p.id;
  const [r,set]=useState<Recipe>(()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Object.hasOwn(modes,saved.mode)&&saved.settings)return saved;}catch{}return automatic(p.raw,'Naturel');});
@@ -16,11 +16,17 @@ export function Studio(p:Props){
  const input=React.useMemo(()=>p.raw.input??inspectAudio(p.raw.channels),[p.raw]);
  const formats=(original:boolean)=><div className="work-actions">{['WAV 24 bits','MP3','Vidéo'].map(f=><button key={f} disabled={p.busy} onClick={()=>p.save(f,original)}>{f}</button>)}</div>;
  return <div className="master-step"><h3>Ma prise audio</h3>
+ {p.separate&&p.hasAir&&<>
+ <div className="work-actions" role="group" aria-label="Contenu de l’export">
+ {[false,true].map(withAir=><button key={String(withAir)} disabled={p.busy} aria-pressed={withAir!==p.raw.pianoOnly} className={withAir!==p.raw.pianoOnly?'selected':''} onClick={()=>{if(withAir===p.raw.pianoOnly)p.mix(withAir)}}>{withAir?'Piano + ambiance':'Piano seul'}</button>)}
+ </div>
+ <small>{p.raw.pianoOnly?'O•° conservés, sans Grain ni boucle.':'Ambiance ajoutée hors ligne.'} Ce choix s’applique à l’écoute et à tous les exports. Changer de mix demande de recalculer le master.</small></>}
+ {!p.separate&&p.hasAir&&<small>Ancienne capture avec ambiance intégrée. Refais la capture USB depuis le MIDI pour obtenir le piano seul.</small>}
  <div className="input-readout"><strong>{input.image} · {p.raw.rate/1000} kHz</strong>
  <span>G {dbPeak(input.left)}{input.image!=='Mono'&&'   /   D '+dbPeak(input.right)}</span></div>
  {['Mono','Double mono','Canal manquant'].includes(input.image)&&<small>Vérifie l’entrée du piano. Horizon ajoute une réverbération stéréo sans recréer les canaux manquants.</small>}
  <button className="primary" disabled={lock} onClick={()=>p.live?p.stop():p.start(params)}>{p.live?'Arrêter l’écoute':dry?'Écouter l’original':'Préécouter le traitement'}</button>
- <details><summary>Exporter l’original</summary>{formats(true)}</details>
+ <details><summary>Exporter sans mastering{p.separate?(p.raw.pianoOnly?" · piano seul":" · avec ambiance"):""}</summary>{formats(true)}</details>
  {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer le son</button>:<>
  <div className="work-actions">{['Original','Sublimé'].map((name,i)=><button key={name} disabled={lock} aria-pressed={dry===(i===0)} className={dry===(i===0)?'selected':''} onClick={()=>A(i===0)}>{name}</button>)}</div>
  <div className="master-presets">{Object.entries(modes).map(([name,label])=><button key={name} disabled={lock} aria-pressed={r.mode===name} onClick={()=>update(automatic(p.raw,name,r.amount))}><strong>{name}</strong><small style={{display:'block',marginTop:5}}>{label}</small></button>)}</div>
