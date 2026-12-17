@@ -225,3 +225,13 @@ body{background:radial-gradient(ellipse at 50% 0,#211b16 0,#100f10 44%,#0b0b0d 8
 .sheet .work-panel summary{min-height:40px;padding-block:10px}
 .sheet .work-panel select{width:100%;min-width:0;max-width:100%}
 .sheet .work-panel [role=status]{color:#efdac1;font-size:14px}
+.reso-bar{max-width:620px;margin:6px auto 12px;text-align:center;font-size:13px;line-height:1.55}
+.reso-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+.atelier-app .reso-row button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;padding:8px 11px;border-radius:22px;min-height:42px}
+.atelier-app .reso-row button:hover,.atelier-app .reso-row button[aria-pressed=true],.atelier-app .reso-row button[aria-expanded=true]{border-color:#e8c48c66;background:#e8c48c10}
+.reso-bar [role=status],.reso-bar small{color:#ebcfa7}
+.reso-bar i{display:inline-block;width:7px;height:7px;border-radius:50%;border:1px solid currentColor;margin:0 3px}
+.reso-bar i.lit{background:currentColor;box-shadow:0 0 9px currentColor}
+.reso-memory{padding:10px 18px;background:#ffffff06;border-radius:16px}
+.reso-memory p{margin:5px 0}
+.immersive .reso-bar{display:none}
