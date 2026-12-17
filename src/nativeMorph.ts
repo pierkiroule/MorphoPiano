@@ -17,7 +17,22 @@ const ranks:Record<string,[string,number,number,number,number,number]>={
  aurore:['cfx',36,53,0,51,60],
  balancier:['stage',42,65,0,64,56]
 };
-function rank(m:Morph){return m.color&&!m.echo&&!m.voice2?ranks[m.id]:undefined}
+const orchestra:typeof ranks={
+ ...ranks,
+ felt:['cfx',49,76,-12,29,60],
+ cinema:['pipe',45,72,12,25,76],
+ dream:['harpsichord',52,94,0,66,79],
+ vintage:['bosendorfer',33,84,0,85,62],
+ ether:['stage',36,76,-12,52,55],
+ archipel:['pop',45,78,0,69,60],
+ pluie:['dx',50,84,12,32,76],
+ pulsar:['pop',34,79,0,84,62],
+ balancier:['vibraphone',46,84,0,52,52]
+};
+function rank(m:Morph){
+ if(!m.color||m.echo||m.voice2)return;
+ return (m.editionNo===2?orchestra:ranks)[m.id];
+}
 class Bank{
  private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
  private values=new Map<string,number>();private profile:Morph|null=null;private mix=.8;private sustained=false;private held=new Set<number>();private deferred=new Set<number>();
@@ -77,7 +92,12 @@ class Bank{
     const chord=[...this.keys.keys()].sort((a,b)=>a-b).slice(-5);
     const span=2*(chord.length-1),i=step%span;
     const k=this.mix>.78?chord[step%chord.length%2?chord.length-1-((step%chord.length)>>1):(step%chord.length)>>1]:chord[Math.min(i,span-i)];
+    const open=m.editionNo===2&&this.mix>.78;
     const time=(335-155*this.mix)*A;
+    if(open){
+     const lift=step%5===3&&k<=84?24:k<=96?12:0;
+     this.spark(k+lift,this.keys.get(k)!.v*[.68,.37,.45,.56,.32][step%5],time*.78*B);
+    }else
     this.spark(k+(k<48||this.mix>.72&&k<=96?12:0),this.keys.get(k)!.v*(step%span===0?.53:.36),time*.78*B);
     this.later(time,()=>walk(step+1));
    };
@@ -92,13 +112,15 @@ class Bank{
    if(this.gap>=85)this.memory.push({n,v,at});
    this.memory=this.memory.slice(-5);
    if(this.memory.length>=3){
+    const reverse=m.editionNo===2&&this.mix>.78;
     const motif=this.memory.slice();
+    if(reverse)motif.reverse();
     this.later(720*A,()=>{
      if(token!==this.phrase||this.keys.size)return;
      let t=0;
      motif.forEach((note,i)=>{
-      if(i)t+=Math.min(600,(note.at-motif[i-1].at)*1.25*B);
-      this.later(t,()=>{if(token===this.phrase)this.spark(note.n<=96?note.n+12:note.n,note.v*(.47-.045*i),230);});
+      if(i)t+=Math.min(600,Math.abs(note.at-motif[i-1].at)*1.25*B);
+      this.later(t,()=>{if(token===this.phrase)this.spark(reverse?Math.max(21,note.n>=40?note.n-12:note.n):note.n<=96?note.n+12:note.n,note.v*(.47-.045*i),230);});
      });
     });
    }
@@ -110,7 +132,8 @@ class Bank{
     if(this.pulseKey!==key||this.keys.get(n)!==key)return;
     const pattern=[0,12,12],velocity=[.67,.31,.45];
     this.spark(n+pattern[i],v*velocity[i],(i===0?192:84)*B);
-    this.later(280*A,()=>beat((i+1)%3));
+    const sync=m.editionNo===2&&this.mix>.76;
+    this.later((sync?[315,315,210][i]:280)*A,()=>beat((i+1)%3));
    };
    this.later(420,()=>beat(0));
   }
@@ -126,7 +149,13 @@ class Bank{
    const tremolo=(i:number)=>{
     const A=this.profile?.shapeA??1,B=this.profile?.shapeB??1;
     if(token!==this.phrase||this.keys.size!==2||i>=Math.round(10*B))return;
+    if(i===3&&m.editionNo===2&&this.mix>.78&&pair[1]<108&&pair[1]-pair[0]>=3){
+     const peak=pair[1],accent=this.keys.get(peak)!.v;
+     this.spark(peak+1,accent*.37,82*A);
+     this.later(96*A,()=>{if(token===this.phrase&&this.keys.size===2)this.spark(peak,accent*.55,160*A);});
+    }else{
     const k=pair[i%2];this.spark(k,this.keys.get(k)!.v*(.47-.032*i),75);
+    }
     this.later((92+2*i*i)*A,()=>tremolo(i+1));
    };
    this.later(255,()=>tremolo(0));
@@ -164,6 +193,9 @@ class Bank{
     });
    });
   }
+  if(m.editionNo===2&&m.id==='dream'&&this.mix>.72)this.later(185*A,()=>{
+   if(token===this.phrase&&this.accent>=75*B&&this.top<=84&&this.density<6)this.spark(this.top+24,this.accent*.35,75);
+  });
   if(m.id==='dream')this.later(75*A,()=>{if(token===this.phrase){const k=this.top,w=this.accent;if(w>=75*B)this.spark(k+(this.mix>.45&&k<=96?12:0),w*.52*Math.min(1,5/this.density),105);}});
   const bass=m.id==='noir'&&n<=55;
   if(bass&&this.solo&&n<this.owner)this.endSolo();
@@ -184,8 +216,13 @@ class Bank{
   if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
   const layer=rank(m);
-  if(layer&&n>=layer[1]&&n<=layer[2]&&(m.id!=='dream'||v>=82)){
+  if(layer&&n>=layer[1]&&n<=layer[2]&&(m.id!=='dream'||v>=82)&&!(m.editionNo===2&&m.id==='felt'&&v>64)){
    const r={channel:5,n:n+layer[3]};a.push(r);this.start(r,v*.83);
+   if(m.editionNo===2&&['dream','ether','pluie'].includes(m.id))this.later(m.id==='ether'?65:105,()=>{
+    if(this.active.get(n)!==a)return;
+    const index=a.indexOf(r);
+    if(index>=0){a.splice(index,1);this.end(r);}
+   });
   }
   if(m.color)this.gesture(n,v,m,a);this.active.set(n,a);
   // MIDI echo is a transposed-in-time copy of the exact key, never a new melody.
