@@ -99,3 +99,9 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
  .atelier-app .mix-actions button{font-size:12px;padding-inline:4px}
  .atelier-app .atelier-heading .edition-description{font-size:13px}
 }
+.sky-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px;margin:12px 0}
+.atelier-app .sky-choice button{font-size:13px;border:var(--hairline);background:#ffffff05;color:var(--ink)}
+.atelier-app .sky-choice button[aria-pressed=true]{color:#111218;background:var(--edition)}
+.sky p,.sky small{display:block;color:#c9c8ce;font:13px/1.5 system-ui;margin:12px 0}
+.sky label{display:flex;gap:14px;align-items:center}
+.sky input{flex:1;min-width:0;height:40px;accent-color:var(--edition)}
