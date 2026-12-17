@@ -1,3 +1,4 @@
+import {inspectAudio} from './quality.ts';
 import type {PCM} from './edition';
 import {measure,MASTER_PRESETS,type MasterSettings} from './mastering.ts';
 export const modes:Record<string,string>={
@@ -13,7 +14,11 @@ export function automatic(raw:PCM,mode:string,amount=80):Recipe{
  const s={...MASTER_PRESETS[mode]};const {rms,peak}=measure(raw.channels);
  const crest=20*Math.log10(Math.max(1,peak/Math.max(1e-8,rms)));
  s.dynamics=Math.min(60,Math.max(0,Math.round(s.dynamics+(crest-16)*1.3)));
+ const image=(raw.input??inspectAudio(raw.channels)).image;
  if(raw.channels.length===1)s.width=100;
+ else if(image==='Phase à vérifier')s.width=Math.min(100,s.width);
+ else if(image==='Stéréo étroite'&&mode!=='Intime')s.width=Math.min(135,s.width+12);
+ if(mode==='Horizon')s.space=image==='Double mono'||image==='Mono'?22:16;
  return {mode,amount,settings:s};
 }
 export function effective(r:Recipe,rawLevel:number):MasterSettings{
@@ -37,15 +42,17 @@ export async function audition(raw:PCM,params:{current:Listen},signal:AbortSigna
  const n=raw.channels.length,b=c.createBuffer(n,raw.frames,raw.rate),src=c.createBufferSource();
  raw.channels.forEach((v,i)=>b.getChannelData(i).set(v));src.buffer=b;
  const original=c.createGain(),fx=c.createGain(),out=c.createGain();out.gain.value=.55;
- src.connect(original).connect(out);fx.connect(out);out.connect(c.destination);
+ src.connect(original).connect(out);fx.connect(out);const guard=c.createDynamicsCompressor();
+ guard.threshold.value=-4;guard.knee.value=2;guard.ratio.value=18;guard.attack.value=.001;guard.release.value=.15;
+ out.connect(guard).connect(c.destination);
  const low=c.createBiquadFilter(),warm=c.createBiquadFilter(),air=c.createBiquadFilter();
  low.type='highpass';low.frequency.value=25;low.Q.value=.707;
  warm.type='lowshelf';warm.frequency.value=240;air.type='highshelf';air.frequency.value=3500;
  src.connect(low).connect(warm).connect(air);
  const comp=c.createDynamicsCompressor(),dry=c.createGain(),wet=c.createGain(),room=c.createConvolver();
  comp.attack.value=.035;comp.release.value=.28;comp.knee.value=24;
- const impulse=c.createBuffer(n,Math.round(c.sampleRate*1.6),c.sampleRate);let seed=17;
- for(let k=0;k<n;k++){const a=impulse.getChannelData(k);for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const t=i/a.length;a[i]=(seed/2147483648-1)*Math.pow(1-t,4)*(1-Math.exp(-t*100));}}
+ const impulse=c.createBuffer(2,Math.round(c.sampleRate*1.6),c.sampleRate);let seed=17;
+ for(let k=0;k<2;k++){const a=impulse.getChannelData(k);for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const t=i/a.length;a[i]=(seed/2147483648-1)*Math.pow(1-t,4)*(1-Math.exp(-t*100));}}
  room.buffer=impulse;air.connect(room).connect(wet).connect(comp);air.connect(dry).connect(comp);
  const matrix:GainNode[]=[];
  if(n===2){const split=c.createChannelSplitter(2),join=c.createChannelMerger(2);comp.connect(split);

@@ -1,3 +1,4 @@
+import {inspectAudio,dbPeak} from './quality';
 import React,{useEffect,useRef,useState} from 'react';
 import {automatic,level,effective,modes,type Recipe,type Listen} from './studio';
 import type {PCM} from './edition';
@@ -12,18 +13,22 @@ export function Studio(p:Props){
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(r));}catch{}},[r,key]);
  function update(next:Recipe){set(next);A(false);p.clear();}
  const lock=p.busy&&!p.live;
+ const input=React.useMemo(()=>p.raw.input??inspectAudio(p.raw.channels),[p.raw]);
  const formats=(original:boolean)=><div className="work-actions">{['WAV 24 bits','MP3','Vidéo'].map(f=><button key={f} disabled={p.busy} onClick={()=>p.save(f,original)}>{f}</button>)}</div>;
- return <div className="master-step"><h3>Original · {(duration).toFixed(1)} s</h3>
+ return <div className="master-step"><h3>Ma prise audio</h3>
+ <div className="input-readout"><strong>{input.image} · {p.raw.rate/1000} kHz</strong>
+ <span>G {dbPeak(input.left)}{input.image!=='Mono'&&'   /   D '+dbPeak(input.right)}</span></div>
+ {['Mono','Double mono','Canal manquant'].includes(input.image)&&<small>Vérifie l’entrée du piano. Horizon ajoute une réverbération stéréo sans recréer les canaux manquants.</small>}
  <button className="primary" disabled={lock} onClick={()=>p.live?p.stop():p.start(params)}>{p.live?'Arrêter l’écoute':dry?'Écouter l’original':'Préécouter le traitement'}</button>
  <details><summary>Exporter l’original</summary>{formats(true)}</details>
- {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer mon impro •°</button>:<>
+ {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer le son</button>:<>
  <div className="work-actions">{['Original','Sublimé'].map((name,i)=><button key={name} disabled={lock} aria-pressed={dry===(i===0)} className={dry===(i===0)?'selected':''} onClick={()=>A(i===0)}>{name}</button>)}</div>
  <div className="master-presets">{Object.entries(modes).map(([name,label])=><button key={name} disabled={lock} aria-pressed={r.mode===name} onClick={()=>update(automatic(p.raw,name,r.amount))}><strong>{name}</strong><small style={{display:'block',marginTop:5}}>{label}</small></button>)}</div>
  <label>Intensité · {r.amount} %<input type="range" min="0" max="100" disabled={lock} value={r.amount} onChange={e=>update({...r,amount:+e.target.value})}/></label>
  <details><summary>Réglages fins</summary><div className="master-sliders">{([['warmth','Chaleur',-5,5],['air','Clarté',-5,5],['space','Espace',0,30],['width','Largeur',50,140],['dynamics','Compression',0,60],['level','Cible RMS (dBFS)',-26,-16]] as const).map(([k,label,min,max])=><label key={k}>{label} · {r.settings[k]}<input type="range" min={min} max={max} step=".5" value={r.settings[k]} disabled={lock||(k==='width'&&p.raw.channels.length===1)} onChange={e=>update({...r,settings:{...r.settings,[k]:+e.target.value}})}/></label>)}</div></details>
  <label className="local-check"><input type="checkbox" checked={loop} disabled={p.busy} onChange={e=>L(e.target.checked)}/>Écouter un passage en boucle</label>
  {loop&&<><label>Début · {from.toFixed(1)} s<input disabled={p.busy} type="range" min={0} max={to-.25} step=".1" value={from} onChange={e=>F(+e.target.value)}/></label><label>Fin · {to.toFixed(1)} s<input disabled={p.busy} type="range" min={from+.25} max={duration} step=".1" value={to} onChange={e=>T(+e.target.value)}/></label></>}
- {p.ready?<><button disabled={p.busy} onClick={p.hear}>Écouter le rendu final</button><strong>Exporter la version sublimée</strong>{formats(false)}</>:<button className="primary" disabled={p.busy||!r.amount} onClick={()=>p.render(s)}>Calculer le rendu complet</button>}
+ {p.ready?<><button disabled={p.busy} onClick={p.hear}>Écouter avant export</button><strong>Exporter la version sublimée</strong>{formats(false)}</>:<button className="primary" disabled={p.busy||!r.amount} onClick={()=>p.render(s)}>Préparer l’export</button>}
  <small>La préécoute est indicative. Le rendu final ajuste le niveau et limite les crêtes sur toute la prise.</small></>}
  </div>;
 }

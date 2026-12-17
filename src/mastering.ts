@@ -40,7 +40,7 @@ const check=(signal:AbortSignal)=>{if(signal.aborted)throw new DOMException('Int
 export async function renderMaster(raw:PCM,s:MasterSettings,signal:AbortSignal):Promise<PCM>{
  check(signal);
  if(raw.peak>=.9999)throw Error('Capture saturée : baisse le niveau USB du piano puis recapture. Le mastering ne répare pas l’écrêtage.');
- const n=raw.channels.length,c=new OfflineAudioContext(n,raw.frames,raw.rate),buffer=c.createBuffer(n,raw.frames,raw.rate);
+ const n=s.space>0?2:raw.channels.length,c=new OfflineAudioContext(n,raw.frames,raw.rate),buffer=c.createBuffer(raw.channels.length,raw.frames,raw.rate);
  raw.channels.forEach((ch,i)=>buffer.copyToChannel(ch,i));
  const src=c.createBufferSource();src.buffer=buffer;
  const low=c.createBiquadFilter();low.type='highpass';low.frequency.value=25;low.Q.value=.707;

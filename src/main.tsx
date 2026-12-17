@@ -1,3 +1,4 @@
+import {balanceCapture} from './quality';
 import {Chopper} from './Chopper';
 import {bufferFor} from './sounds';
 import {padContext} from './air';
@@ -168,7 +169,7 @@ function App(){
  function replace(id:string){replaceId.current=id;setReplaceLabel(workRef.current.clips.find(c=>c.id===id)?.name??'Clip');setView('play');setWorkMessage('Joue pour réenregistrer cette trace, puis conserve-la. L’ancienne version reste dans Annuler.');}
  function panicSound(){silence();native.current?.panic();held.current.clear();sustainDown.current=false;dance.current?.resetNotes();pulse.current=calm();}
  function applyEvent(e:Event){if(e.kind==='setting'){const i=Math.max(0,MORPHS.findIndex(m=>m.id===e.morph.id));const v={morph:e.morph,mix:e.mix,index:i};playArtRef.current=v;setPlayArt(v);native.current?.configure(e.morph,e.mix);}else if(e.kind==='on')noteOn(e.n,e.v);else if(e.kind==='off')noteOff(e.n);else if(e.kind==='pedal')sustain(e.on);else if(e.kind==='boundary'){sustain(false);for(const n of held.current)noteOff(n);}}
- async function run(clips:Clip[],device?:string){if(!clips.length||transport.current||take.current||!native.current)return;if(device)invalidateMaster();const controller=new AbortController();transport.current=controller;setBusy(true);setPosition(0);setOscillate(false);pedalDown.current=false;pedalGesture.current=null;panicSound();setWorkMessage(device?'Capture USB en préparation…':'Lecture MIDI…');try{
+ async function run(clips:Clip[],device?:string){if(!clips.length||transport.current||take.current||!native.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setPosition(0);setOscillate(false);pedalDown.current=false;pedalGesture.current=null;panicSound();setWorkMessage(device?'Capture USB en préparation…':'Lecture MIDI…');try{
  let lastProgress=-150;const progress=(ms:number)=>{if(ms-lastProgress>=150){lastProgress=ms;setPosition(ms);}};const events=sequence(clips);if(events.some(e=>e.kind==="setting"&&e.morph.air===4))await prepareFiles(events,soundId);
  const replay=()=>playEvents(events,e=>{
    if(!device&&e.kind==='boundary')endLoop();
@@ -176,11 +177,24 @@ function App(){
    applyEvent(e);
  },controller.signal,progress);
  if(device){const snapshot={...workRef.current,title:clips.length===1?clips[0].name:workRef.current.title,clips:structuredClone(clips)};const raw=await isolatedCapture(async()=>{
-   await delay(600,controller.signal);
-   return captureEdition(device,replay,controller.signal);
- });if(!controller.signal.aborted)await mixAir(raw,events);if(controller.signal.aborted)throw new DOMException('Interrompu','AbortError');panicSound();install(raw,snapshot.clips[0]);
- if(raw.peak>=.9999)setWorkMessage('Capture saturée. Baisse le niveau USB puis recommence.');
- else{try{await archive(snapshot.clips[0].id,raw);setWorkMessage('Original conservé dans ce navigateur. Entrée USB fermée.');}catch{setWorkMessage('Stockage indisponible. Exporte ton original avant de quitter cette prise.');}}}
+   const engine=native.current!;
+   try{
+    for(const level of [.72,.42]){
+     controller.signal.throwIfAborted();panicSound();engine.setCaptureLevel(level);
+     lastProgress=-150;setPosition(0);
+     setWorkMessage(level>.5?'Capture du piano · sortie audio suspendue':'Crête trop forte · deuxième lecture à niveau réduit');
+     await delay(600,controller.signal);
+     const pcm=await captureEdition(device,replay,controller.signal);
+     if(pcm.peak<.995)return pcm;
+    }
+    throw Error('Niveau USB toujours trop élevé. Réduis le gain de l’entrée audio avant de réessayer.');
+   }finally{engine.setCaptureLevel(1);panicSound();}
+ });
+ controller.signal.throwIfAborted();
+ setWorkMessage('Entrée fermée · préparation du mix…');
+ balanceCapture(raw);await mixAir(raw,events);
+ controller.signal.throwIfAborted();invalidateMaster();install(raw,snapshot.clips[0]);
+ {try{await archive(snapshot.clips[0].id,raw);setWorkMessage('Prise prête · entrée USB fermée.');}catch{setWorkMessage('Stockage indisponible. Exporte ton original avant de quitter cette prise.');}}}
  else{if(usesAir(events))await unlock();await replay();await delay(3200,controller.signal);setWorkMessage('Lecture terminée.');}
  }catch(e){setWorkMessage((e as Error).name==='AbortError'?'Lecture interrompue.':String(e));}finally{panicSound();transport.current=null;playArtRef.current=null;setPlayArt(null);setBusy(false);setPosition(0);native.current?.configure(state.current.profile,state.current.mix);}}
  function cancelTransport(){transport.current?.abort();panicSound();}

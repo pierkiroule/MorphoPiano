@@ -218,3 +218,10 @@ body{background:radial-gradient(ellipse at 50% 0,#211b16 0,#100f10 44%,#0b0b0d 8
  .instrument .requirements{font-size:12px;padding:9px 10px;margin-top:8px}
  .instrument .motto{font-size:14px}
 }
+.sheet .input-readout{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px;border:var(--hairline);border-radius:12px;font-size:13px;font-variant-numeric:tabular-nums}
+.input-readout strong{color:var(--edition)}
+.sheet .usb-flow .primary{width:100%;min-height:50px}
+.sheet .usb-flow small{line-height:1.55;overflow-wrap:anywhere}
+.sheet .work-panel summary{min-height:40px;padding-block:10px}
+.sheet .work-panel select{width:100%;min-width:0;max-width:100%}
+.sheet .work-panel [role=status]{color:#efdac1;font-size:14px}

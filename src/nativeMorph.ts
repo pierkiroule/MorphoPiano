@@ -1,3 +1,4 @@
+import {captureVolume} from './quality.ts';
 // Native CLP-825 path. PianoMidi sends Local Control OFF before routing. Two voice banks reserve channels 2–7 and 8–9, 11–14.
 import type {PianoMidi} from './midi.ts';
 import {YAMAHA_VOICES} from './yamaha.ts';
@@ -10,7 +11,8 @@ class Bank{
  private response?:(n:number,v:number)=>void;
  constructor(midi:Pick<PianoMidi,'send'>,response?:(n:number,v:number)=>void){this.midi=midi;this.response=response;}
  private send(d:number[]){return this.midi.send(d);}
- private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
+ captureFactor=1;
+ private cc(ch:number,cc:number,v:number){if(cc===7)v=captureVolume(v,this.captureFactor);const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
  private responseLevel(){
   const p=this.profile?.presence??.7;
@@ -161,6 +163,7 @@ class Bank{
 // Retain the previous chord on its original programs until its keys and sustain lift.
 export class NativeMorph{
  private banks:[Bank,Bank];
+ setCaptureLevel(v:number){for(const b of this.banks)b.captureFactor=v;}
  private index=0;
  private pedal=false;
  private used=[false,false];
