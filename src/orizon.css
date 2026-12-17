@@ -74,3 +74,28 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .musical-control strong{text-align:center;color:#f5eee4;font:400 19px Georgia,serif}
 .atelier-app .tone .musical-control input{width:100%;margin:0;height:40px;accent-color:var(--edition);cursor:ew-resize}
 .musical-control span:last-child{text-align:right}
+
+.atelier-app .work-nav button{font:500 15px system-ui;letter-spacing:0;text-transform:none;min-height:50px}
+.atelier-app .work-nav button.selected{font-weight:650}
+.atelier-app .atelier-heading .edition-description{max-width:560px;margin:10px auto 16px;font:14px/1.45 system-ui;color:#dedde4}
+.lesson{display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;gap:3px 12px;border-left:2px solid var(--edition);padding:5px 12px}
+.lesson strong{font:600 12px system-ui;color:var(--edition)}
+.atelier-app .edition-description .lesson span{grid-column:1;color:#e3e1e6}
+.atelier-app .lesson button{grid-area:1/2/3/3;width:44px;background:transparent;color:var(--edition);font-size:20px;border:var(--hairline);border-radius:50%}
+.atelier-app .mix-actions button{min-height:44px;font-size:13px}
+.atelier-app .try-sound{color:var(--edition);border:var(--hairline);background:transparent}
+.atelier-app :is(button,input,summary,select):focus-visible{outline:2px solid var(--edition);outline-offset:3px}
+.first-take{text-align:center;padding:20px 10px}
+.first-take p:first-child{font:23px Georgia,serif;color:#f5eee4}
+.atelier-app .first-take .primary{margin-top:12px}
+.atelier-app .atelier-details summary span{font-size:12px}
+@media(max-width:600px){
+ .atelier-app{padding-top:12px}
+ .atelier-app .atelier-header{padding-bottom:10px}
+ .atelier-app .atelier-heading{margin:14px 0 0}
+ .atelier-app:not(.immersive) .sculpture-stage{height:clamp(195px,31dvh,320px)}
+ .atelier-app .stage-source{display:none}
+ .atelier-app .lab-mode button{font-size:13px;padding:8px}
+ .atelier-app .mix-actions button{font-size:12px;padding-inline:4px}
+ .atelier-app .atelier-heading .edition-description{font-size:13px}
+}
