@@ -20,14 +20,14 @@ import {renderFilm} from './film';
 import {previewPCM,renderMaster,MASTER_PRESETS,type MasterSettings} from './mastering';
 import {WorkPanel} from './WorkPanel';
 import {presetFragment,readPreset,normalizeStudy,type Study} from './collection';
-import {INSTRUMENTS as MORPHS,normalizeMorph,type Morph} from './morph';
+import {INSTRUMENTS as MORPHS,loadTone,normalizeMorph,type Morph} from './morph';
 import {PianoMidi} from './midi';
 import {choosePianoPorts,decodePianoMessage,pressPedal,releasePedal,stepPedal,PEDAL_LEG_SECONDS,type PedalGesture,type UsbPorts} from './usbPiano';
 import {NativeMorph} from './nativeMorph';
 import './style.css';
 import './orizon.css';
 const STORAGE='pianorizon-morph-v2';
-function load(){let raw:Record<string,unknown>={};try{raw=JSON.parse(localStorage.getItem(STORAGE)||'{}')||{};}catch{}return Object.fromEntries(MORPHS.map(m=>[m.id,normalizeMorph(m,raw[m.id])]));}
+function load(){let raw:Record<string,unknown>={};try{raw=JSON.parse(localStorage.getItem(STORAGE)||'{}')||{};}catch{}return Object.fromEntries(MORPHS.map(m=>[m.id,loadTone(m,raw[m.id])]));}
 const initialPreset=readPreset(location.hash);
 function loadStudies():Study[]{try{const a=JSON.parse(localStorage.getItem('morphopiano-studies-v1')||'[]');return Array.isArray(a)?a.map(normalizeStudy).filter((x):x is Study=>x!==null).slice(0,40):[];}catch{return [];}}
 function loadWork():Work{try{return cleanWork(JSON.parse(localStorage.getItem('morphopiano-work-v1')||'null'))??emptyWork();}catch{return emptyWork();}}

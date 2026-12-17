@@ -49,3 +49,34 @@ for(const [id,name,description,voice,color,brightness,reverb,chorus] of scenes){
  INSTRUMENTS.push({...INSTRUMENTS[0],id,name,description,voice,color,brightness,reverb,chorus,velocity:1});
 }
 export const CATALOG=[...MORPHS,...INSTRUMENTS.slice(MORPHS.length)];
+
+// Keep the old factory values for migrating only untouched controls.
+const previous=INSTRUMENTS.map(m=>({...m}));
+const signatures=[
+ ['Velours','Effleure le médium. Le piano électrique se retire sous les accents et laisse le bois du piano à nu.',28,16,0,.79],
+ ['Falaise','Pose un accord. Le vibraphone renvoie sa quinte, puis une octave plus lointaine.',61,74,0,.97],
+ ['Étincelle','Fais chanter le sommet de l’accord. Les accents projettent un éclat électrique à l’octave.',91,31,9,1.08],
+ ['Crypte','Tiens une basse. Un bourdon d’orgue monte sous le piano sombre.',24,93,0,.89],
+ ['Marée','Tiens un accord. Les cordes s’ouvrent du grave à l’aigu sous tes doigts.',48,81,4,.93],
+ ['Déclic','Joue court. Le clavecin pince la fin de chaque geste sur le piano électrique.',78,9,16,1.05],
+ ['Archipel','Tiens trois notes. Le vibraphone voyage entre elles et change de registre à la pédale.',46,57,0,.91],
+ ['Averse','Relâche un accord d’un seul geste pour libérer une pluie de notes cristallines.',72,68,22,.95],
+ ['Rémanence','Joue trois à cinq notes puis respire. Le piano à queue reprend ton phrasé plus haut.',38,45,34,.86],
+ ['Minuit ternaire','Tiens la basse. L’orgue jazz bat à trois temps sous ta main droite.',68,14,7,1.04],
+ ['Fil de soie','Lie la mélodie au-dessus de la basse. Les cordes dessinent un fil une octave plus haut.',52,64,3,.94],
+ ['Pendule','Tiens deux touches. Le clavecin oscille entre elles jusqu’à l’arrêt.',66,26,41,.9]
+] as const;
+INSTRUMENTS.forEach((m,i)=>{
+ const [name,description,brightness,reverb,chorus,velocity]=signatures[i];
+ Object.assign(m,{name,description,brightness,reverb,chorus,velocity});
+ if(m.id==='pulsar')m.color='jazz';
+});
+export function loadTone(m:Morph,raw:unknown){
+ const old=previous.find(x=>x.id===m.id);
+ if(!old||!raw||typeof raw!=='object')return normalizeMorph(m,raw);
+ const saved={...raw} as Partial<Morph>;
+ if(saved.name===old.name){
+   for(const k of Object.keys(old) as (keyof Morph)[])if(saved[k]===old[k])delete saved[k];
+ }
+ return normalizeMorph(m,saved);
+}
