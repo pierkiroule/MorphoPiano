@@ -4,28 +4,28 @@ import {cross} from './genetics';
 import {ATELIER,orizonColor} from './sunset';
 import type {Study} from './collection';
 type Choice={key:string;name:string;morph:Morph;color:string};
-function Fusion({studies,preview}:{studies:Study[];preview:(m:Morph)=>void}){
+export function Fusion({studies,preview}:{studies:Study[];preview:(m:Morph)=>void}){
  const choices:Choice[]=[...MORPHS.map((m,i)=>({key:m.id,name:ATELIER[i].name,morph:{...m,name:ATELIER[i].name},color:ATELIER[i].color})),...studies.map(s=>({key:s.id,name:s.name,morph:{...s.morph,name:s.name},color:orizonColor(s.morph,Math.max(0,MORPHS.findIndex(m=>m.id===s.morph.id)))}))];
  const [a,setA]=useState(choices[0].key),[b,setB]=useState(choices[2].key),[slot,setSlot]=useState(0),[result,setResult]=useState<Morph|null>(null),[generation,setGeneration]=useState(0),[weight,setWeight]=useState(.5);
  const left=choices.find(c=>c.key===a)??choices[0],right=choices.find(c=>c.key===b)??choices[2];
  function select(key:string,target=slot){if(target===0){setA(key);setSlot(1);}else{setB(key);setSlot(0);}setResult(null);}
  const color=(m:Morph)=>orizonColor(m,Math.max(0,MORPHS.findIndex(x=>x.id===m.id)));
  function fuse(){const m=cross(left.morph,right.morph,weight);setResult(m);setGeneration(n=>n+1);}
- return <section className="lab"><div className="lab-head"><p className="eyebrow">FUSION</p><h1>Labo<span>•°</span></h1><p>Choisis deux Orizons, puis touche Fusionner.</p></div>
+ return <section className="lab"><p className="lab-hint">Choisis deux O° puis fusionne-les. Tu pourras affiner le résultat dans Chimiste.</p>
  <div className="fusion-stage"><div className="fusion-equation">
  {[left,right].map((c,i)=><React.Fragment key={i}>{i===1&&<span className="fusion-sign">+</span>}<button className={'parent '+(slot===i?'active':'')} onClick={()=>setSlot(i)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const k=e.dataTransfer.getData('text/plain');if(choices.some(x=>x.key===k))select(k,i);}}><span className="living-orb" style={{'--orb':c.color} as React.CSSProperties}/><strong>{c.name}</strong><small>Parent {i+1}</small></button></React.Fragment>)}
  <span className="fusion-sign">=</span><div className="parent child"><span key={generation} className={'living-orb '+(result?'born':'unborn')} style={{'--orb':result?color(result):'#8e94a0'} as React.CSSProperties}/><strong>{result?'Nouvel Orizon':'?'}</strong><small>Découverte</small></div></div>
  <label className="fusion-balance"><span>Équilibre entre les deux sons</span><input aria-label="Influence des parents" type="range" min=".15" max=".85" step=".05" value={weight} onChange={e=>{setWeight(Number(e.target.value));setResult(null);}}/></label>
- <div className="lab-actions"><button className="primary" onClick={fuse}>{result?'Une autre fusion':'Fusionner'}</button>{result&&<button onClick={()=>preview(result)}>Jouer cet Orizon ↗</button>}</div></div>
+ <div className="lab-actions"><button className="primary" onClick={fuse}>{result?'Une autre fusion':'Fusionner'}</button>{result&&<button onClick={()=>preview(result)}>Affiner dans Chimiste →</button>}</div></div>
  <p className="lab-hint">Choisis deux soleils ou dépose-les dans les emplacements. Chaque fusion donne une variation jouable.</p>
  <div className="orb-library">{choices.map(c=><button draggable onDragStart={e=>e.dataTransfer.setData('text/plain',c.key)} key={c.key} onClick={()=>select(c.key)} aria-pressed={a===c.key||b===c.key}><span className="living-orb" style={{'--orb':c.color} as React.CSSProperties}/><span>{c.name}</span></button>)}</div>
- <p className="lab-hint">Les timbres natifs et les réglages MIDI sont combinés. L'aperçu tactile simule les timbres ; le piano connecté révèle leur vrai son.</p></section>;
+ </section>;
 }
 
 import {BASES,compose,initialRecipe,type Recipe} from './labRecipe';
 import {YAMAHA_VOICES} from './yamaha';
 export function Lab({studies,preview}:{studies:Study[];preview:(m:Morph)=>void}){
- const [mode,setMode]=useState<'compose'|'fusion'>('compose'),[r,setR]=useState<Recipe>(()=>({...initialRecipe,levels:[...initialRecipe.levels]})),[focus,setFocus]=useState(0);
+ const [r,setR]=useState<Recipe>(()=>({...initialRecipe,levels:[...initialRecipe.levels]})),[focus,setFocus]=useState(0);
  const m=compose(r),color=orizonColor(m,0),active=r.levels.filter(v=>v>0).length;
  const level=(i:number,v:number)=>setR(old=>({...old,levels:old.levels.map((x,j)=>j===i?v:x)}));
  const set=<K extends keyof Recipe,>(k:K,v:Recipe[K])=>setR(old=>({...old,[k]:v}));
@@ -34,9 +34,9 @@ export function Lab({studies,preview}:{studies:Study[];preview:(m:Morph)=>void})
  const angle=(i:number)=>nativeSlots.indexOf(i)*2*Math.PI/nativeSlots.length;
  const polar=(i:number,rad:number)=>[180+rad*Math.sin(angle(i)),180-rad*Math.cos(angle(i))];
  const select=(i:number)=>{setFocus(i);if(!r.levels[i])level(i,50);};
- return <><section className="lab-mode"><button aria-pressed={mode==='compose'} onClick={()=>setMode('compose')}>Composer un son</button><button aria-pressed={mode==='fusion'} onClick={()=>setMode('fusion')}>Fusionner deux Orizons</button></section>
- {mode==='fusion'?<Fusion studies={studies} preview={preview}/>:<section className="radial-lab">
- <header className="section-lead"><div><p className="eyebrow">CRÉATION</p><h1>Labo<span>•°</span></h1><p>Touche un ingrédient du cercle, ajuste sa quantité puis touche Jouer au centre.</p></div><span className="lab-index">{String(active).padStart(2,'0')}<small> / {nativeSlots.length}</small></span></header>
+ return <section className="radial-lab">
+
+ <header className="section-lead"><div><p>Touche un ingrédient du cercle, ajuste sa quantité puis touche Jouer au centre.</p></div><span className="lab-index">{String(active).padStart(2,'0')}<small> / {nativeSlots.length}</small></span></header>
  <div className="lab-instrument" style={{'--core':color} as React.CSSProperties}>
  <div className="matrix"><svg viewBox="0 0 360 360" aria-hidden="true">
  <defs><radialGradient id="core-light"><stop offset="0" stopColor={color} stopOpacity=".32"/><stop offset=".7" stopColor={color} stopOpacity=".08"/><stop offset="1" stopColor={color} stopOpacity="0"/></radialGradient></defs>
@@ -58,7 +58,7 @@ export function Lab({studies,preview}:{studies:Study[];preview:(m:Morph)=>void})
  {focus===11&&<div className="ingredient-options"><button aria-pressed={r.dark} onClick={()=>set('dark',true)}>Sombre</button><button aria-pressed={!r.dark} onClick={()=>set('dark',false)}>Clair</button></div>}
  </div></div>
  <div className="lab-bottom"><button className="text-action" onClick={()=>setR({...initialRecipe,levels:[...initialRecipe.levels]})}>Réinitialiser</button><button className="primary" onClick={()=>preview(m)}>Essayer au piano <span>↗</span></button></div>
- <p className="lab-hint">Reviens dans Créer pour poursuivre tes réglages. Pour garder ce son, ouvre « Façonner le son » dans Jouer.</p>
- </section>}</>;
+ <p className="lab-hint">Le cercle crée un nouvel instrument à partir de tes ingrédients.</p>
+ </section>;
 }
 

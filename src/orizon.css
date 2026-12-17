@@ -105,3 +105,63 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .sky p,.sky small{display:block;color:#c9c8ce;font:13px/1.5 system-ui;margin:12px 0}
 .sky label{display:flex;gap:14px;align-items:center}
 .sky input{flex:1;min-width:0;height:40px;accent-color:var(--edition)}
+
+/* Mon Piano */
+.atelier-app .piano-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.atelier-app .piano-nav button{padding:0 2px;font-size:clamp(11px,3.2vw,15px);white-space:nowrap}
+.instrument .atelier-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.instrument .brand{margin-right:auto}
+.instrument .link-usb,.instrument .quiet,.customize button{font-size:12px;padding:6px 12px;color:#dddde1;background:#ffffff06;border:var(--hairline);border-radius:24px}
+.link-usb i{display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:7px;background:#d8aa78}
+.link-usb .on{background:#87e8bf;box-shadow:0 0 10px #87e8bf66}
+.instrument .atelier-heading{margin:14px auto}
+.instrument .atelier-heading h1{cursor:pointer}
+.instrument:not(.immersive) .sculpture-stage{height:clamp(210px,34dvh,420px);border-radius:18px}
+.deck{margin:16px auto;max-width:740px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:grid;min-width:0;align-items:stretch}
+.tile.wide,.tile:only-child{grid-column:1/-1}
+.tile>button,.pins button,.order-row button{background:#ffffff07;border:var(--hairline);color:#e2dee2;font-size:13px;padding:8px 12px}
+.instrument .tile .record-panel{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin:0;padding:8px 10px;border:var(--hairline);border-radius:10px;font-size:13px}
+.tile .morph-mix{margin:0;min-width:0}
+.tile:not(.wide) .mix-actions{display:flex;flex-wrap:wrap}
+.tile:not(.wide) .mix-actions button{flex:1}
+.tile .edition-description{align-self:center}
+.customize,.pins{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.pins{margin:10px 0}
+.pins button[aria-pressed=true],.order-row button[aria-pressed=true]{color:var(--edition);border-color:var(--edition)}
+.immersive .customize,.immersive .deck{display:none}
+body:has(.sheet[open]){overflow:hidden}
+.sheet{position:fixed;inset:0;width:min(760px,94vw);max-width:94vw;max-height:88dvh;margin:auto;padding:0;box-sizing:border-box;overscroll-behavior:contain;color:#f5f1ee;background:rgba(12,13,20,.70);border:1px solid #ffffff25;border-radius:24px;backdrop-filter:blur(26px) saturate(135%);box-shadow:0 25px 100px #0009;color-scheme:dark}
+.sheet::backdrop{background:#08091155}
+.sheet[open]{animation:enterSheet .2s ease-out}
+@keyframes enterSheet{from{opacity:0;transform:translateY(12px)}}
+.sheet-title{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;z-index:10;padding:10px 18px;background:#12131af5;border-bottom:var(--hairline)}
+.sheet-title h2{font:400 27px Georgia,serif;letter-spacing:-.05em;margin:0}
+.sheet-title button{border:var(--hairline);background:#ffffff09;color:#fff;font-size:24px;border-radius:50%;width:44px;padding:0}
+.sheet-body{padding:clamp(14px,3vw,26px);font:14px/1.5 system-ui}
+.sheet-body h3{font:22px Georgia,serif;margin:20px auto;text-align:center;color:var(--edition)}
+.sheet-body>*,.sheet-body .lab,.sheet-body .work-panel,.sheet-body .usb-session{max-width:100%;box-sizing:border-box;margin-top:0}
+.sheet .lab-mode{margin:0 auto 15px}
+.sheet .study-save{margin:14px 0}
+.sheet .order-row{display:flex;align-items:center;gap:4px;padding-block:6px;border-bottom:var(--hairline)}
+.order-row label{flex:1;display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.order-row input{width:18px;height:18px;accent-color:var(--edition)}
+.order-row button{padding:5px 9px;min-width:36px}
+.sheet .order-row:last-of-type{margin-bottom:20px}
+.sheet input[type=range]{max-width:100%}
+.sheet .native-slider{display:grid;gap:10px}
+.sheet summary{cursor:pointer}
+.sheet .atelier-details.tone{border:0}
+.sheet .sky-choice{display:grid}
+@media(max-width:540px){
+ .instrument .brand small{display:none}
+ .instrument .atelier-header .brand{font-size:24px}
+ .instrument .atelier-header{gap:4px}
+ .instrument .link-usb,.instrument .quiet{padding:5px 8px;font-size:11px}
+ .sheet{width:100%;max-width:100%;max-height:91dvh;margin:auto 0 0;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .tile:not(.wide) .record-panel{justify-content:center}
+ .tile:not(.wide) .record-panel strong{display:none}
+ .sheet .order-row button{padding:4px 6px}
+ .tile:not(.wide) .mix-label{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.sheet[open]{animation:none}}
