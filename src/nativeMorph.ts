@@ -12,10 +12,16 @@ export class NativeMorph{
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
- configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,7,90);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
+ private responseLevel(){
+  const p=this.profile?.presence??.7;
+  const x=blend(this.mix).morph;
+  // Bring the response forward in the middle of pedal travel. Preserve silence at zero.
+  this.cc(7,11,(100+27*p)*x*(1+.45*p*(1-x))*this.envelope);
+ }
+ configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
   if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19,archipel:88,pluie:98,vestige:80,pulsar:22,aurore:73,balancier:46} as Record<string,number>)[m.id]??60;
-   this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,11,100*b.morph*this.envelope);this.cc(7,74,45+mix*36);}
+   this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,7,90+37*(m.presence??.7));this.responseLevel();this.cc(7,74,45+mix*36);}
 
   for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
@@ -111,7 +117,7 @@ export class NativeMorph{
    if(this.keys.get(n)!==key||this.solo||this.mix<.03||(bass&&[...this.held].some(k=>k<n)))return;
    const r={channel:7,n:bass&&n>=44&&this.mix>.78?n-12:n};this.solo=r;this.owner=n;
    this.envelope=0;this.cc(7,11,0);this.start(r,v*.78);
-   for(let j=1;j<=20;j++)this.later(j*35*B,()=>{if(this.solo===r){this.envelope=.5-.5*Math.cos(Math.PI*j/20);this.cc(7,11,100*blend(this.mix).morph*this.envelope);}});
+   for(let j=1;j<=20;j++)this.later(j*35*B,()=>{if(this.solo===r){this.envelope=.5-.5*Math.cos(Math.PI*j/20);this.responseLevel();}});
   });
  }
  private owner=-1;

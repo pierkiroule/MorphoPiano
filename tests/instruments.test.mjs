@@ -59,3 +59,26 @@ test('six new gestures respond differently and stop cleanly',t=>{
  const count=notes.length;p.panic();wait(4000);assert.equal(notes.length,count);
  }
 });
+
+test('Pedal brings the response forward independently of the piano',()=>{
+ const sent=[];
+ const p=new NativeMorph({send:d=>{sent.push(d);return true}});
+ const cc=(ch,k)=>sent.findLast(d=>d[0]===175+ch&&d[1]===k)[2];
+ const m=INSTRUMENTS[6];
+ p.configure(m,0);
+ assert.equal(cc(7,11),0);
+ let last=0;
+ for(const x of [.1,.3,.5,.75,1]){
+   p.configure(m,x);
+   assert.ok(cc(7,11)>last);
+   last=cc(7,11);
+ }
+ assert.equal(cc(7,7),116);
+ assert.equal(last,119);
+ const main=cc(3,11);
+ p.configure({...m,presence:0},1);
+ assert.equal(cc(7,7),90);
+ assert.equal(cc(7,11),100);
+ assert.equal(cc(3,11),main);
+ p.panic();
+});
