@@ -13,7 +13,8 @@ export const ATELIER=[
  {name:'Vestige',edition:'09',material:'Mémoire',color:'#d5a5bb',light:'#fff0f8'},
  {name:'Pulsar',edition:'10',material:'Battement',color:'#ff8766',light:'#fff1d7'},
  {name:'Aurore',edition:'11',material:'Voile',color:'#a9dd94',light:'#f0ffe5'},
- {name:'Balancier',edition:'12',material:'Oscillation',color:'#f8cc71',light:'#fff8df'}
+ {name:'Balancier',edition:'12',material:'Oscillation',color:'#f8cc71',light:'#fff8df'},
+ ...['Cachemire','Ivoire','Acajou','Sépia','Polaroïd','Fantôme','Spirale','Ressac','Métronome brisé','Fêlure','Pixel','Rémanence'].map((name,i)=>({name,edition:String(i+1).padStart(2,'0'),material:['Feutre','Bois','Bois','Mémoire','Mémoire','Mémoire','Mouvement','Mouvement','Mouvement','Fracture','Fracture','Fracture'][i],color:['#e8c097','#f4e3ce','#de906b','#dfb982'][i%4],light:'#fff4df'}))
 ] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 type Ripple={reply?:boolean;x:number;power:number;age:number};

@@ -235,3 +235,24 @@ body{background:radial-gradient(ellipse at 50% 0,#211b16 0,#100f10 44%,#0b0b0d 8
 .reso-memory{padding:10px 18px;background:#ffffff06;border-radius:16px}
 .reso-memory p{margin:5px 0}
 .immersive .reso-bar{display:none}
+dialog.cosmos[open]{position:fixed;inset:0;margin:0;padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:auto;background:radial-gradient(ellipse at 50% 37%,#24212a,#090a10 72%);color:#fff3e4;text-align:center}
+.cosmos section{width:min(94%,720px);margin:auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:32px 0;box-sizing:border-box}
+.cosmos h2{font:400 clamp(38px,9vw,66px)/1.1 Georgia;margin:0;letter-spacing:-.05em}
+.cosmos em,.cosmos sup{color:#f4c38c;font-style:normal}
+.cosmos sup{font-size:.43em}
+.cosmos p{font:400 clamp(19px,4vw,27px)/1.35 Georgia;max-width:440px;margin:0}
+.cosmos small{max-width:400px;color:#c9c4c2;line-height:1.55;display:block}
+.cosmos-mark{width:min(75vw,380px);color:#afceff;filter:drop-shadow(0 0 10px currentColor)}
+.cosmos-mark.gold{color:#f2bb7c}
+.cosmos-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.atelier-app .cosmos-pair button{display:flex;flex-direction:column;align-items:center;gap:18px;white-space:normal;padding:22px 10px;border:1px solid #ffffff24;background:#ffffff04;border-radius:22px}
+.cosmos-pair svg{width:100%}
+.cosmos-pair b{letter-spacing:.14em;font:normal clamp(15px,4vw,23px) Georgia}
+.cosmos-pair span{margin-top:auto;color:#dfc5a5}
+.atelier-app .world{font-size:11px;letter-spacing:.15em;border:0;background:none;color:var(--edition)}
+.reso-light{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--edition);margin-left:9px}
+.grain-settings{display:grid;gap:14px;padding:12px}
+.grain-settings select{background:#19191f;color:inherit;padding:12px;border-radius:10px}
+@media(prefers-reduced-motion:no-preference){.cosmos-mark g{transform-origin:center;animation:open-sun 1.6s ease-out}.reso-light{animation:breathe-oso 4s infinite alternate}}
+@keyframes open-sun{from{transform:scaleY(.015);opacity:.2}}
+@keyframes breathe-oso{from{opacity:.42}to{box-shadow:0 0 12px 3px var(--edition)}}

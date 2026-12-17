@@ -1,11 +1,11 @@
 import React,{useState} from 'react';
-import {INSTRUMENTS as MORPHS,type Morph} from './morph';
+import {ALL as MORPHS,type Morph} from './morph';
 import {cross} from './genetics';
 import {ATELIER,orizonColor} from './sunset';
 import type {Study} from './collection';
 type Choice={key:string;name:string;morph:Morph;color:string};
-export function Fusion({studies,preview}:{studies:Study[];preview:(m:Morph)=>void}){
- const choices:Choice[]=[...MORPHS.map((m,i)=>({key:m.id,name:m.name,morph:{...m,name:m.name},color:ATELIER[i].color})),...studies.map(s=>({key:s.id,name:s.name,morph:{...s.morph,name:s.name},color:orizonColor(s.morph,Math.max(0,MORPHS.findIndex(m=>m.id===s.morph.id)))}))];
+export function Fusion({studies,preview,world}:{world:number;studies:Study[];preview:(m:Morph)=>void}){
+ const choices:Choice[]=[...MORPHS.slice(world,world+12).map((m,i)=>({key:m.id,name:m.name,morph:{...m,name:m.name},color:ATELIER[i+world].color})),...studies.map(s=>({key:s.id,name:s.name,morph:{...s.morph,name:s.name},color:orizonColor(s.morph,Math.max(0,MORPHS.findIndex(m=>m.id===s.morph.id)))}))];
  const [a,setA]=useState(choices[0].key),[b,setB]=useState(choices[2].key),[slot,setSlot]=useState(0),[result,setResult]=useState<Morph|null>(null),[generation,setGeneration]=useState(0),[weight,setWeight]=useState(.5);
  const left=choices.find(c=>c.key===a)??choices[0],right=choices.find(c=>c.key===b)??choices[2];
  function select(key:string,target=slot){if(target===0){setA(key);setSlot(1);}else{setB(key);setSlot(0);}setResult(null);}

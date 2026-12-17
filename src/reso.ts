@@ -83,7 +83,7 @@ export function learn(m:Morph,old:Memory|undefined,notes:Stroke[],arp=false):Mem
   aurore:[.36*(r.pace-.32),.43*(h.open-.28)],
   balancier:[.3*h.tension+.24*r.pace-.17*r.dense,.32*space-.24*r.dense]
  };
- const [a,b]=rules[m.id]??[0,0];
+ const family=["felt","dream","noir","ether","dream","cinema","archipel","pluie","pulsar","balancier","ether","vestige"];const [a,b]=rules[m.id.startsWith("pat")?family[Number(m.id.slice(3))]:m.id]??[0,0];
  const dark=['felt','noir','vestige'].includes(m.id);
  const hall=['vintage','cinema','noir'].includes(m.id);
  mem.result={

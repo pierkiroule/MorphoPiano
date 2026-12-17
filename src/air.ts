@@ -1,9 +1,10 @@
+import {grains,texture} from './grain.ts';
 import {bufferFor,loadSound,releaseExcept} from './sounds.ts';
 import type {Morph} from './morph.ts';
 import type {Event} from './score.ts';
 import type {PCM} from './edition.ts';
 
-export const skies=['Aucune','Embruns','Cosmos','Pulsation','Mes sons'];
+export const skies=['Aucune','Embruns','Cosmos','Pulsation','Mes sons',...grains];
 export const hints=['','Une vague se lève avec ton toucher.','Une lueur prolonge tes notes à l’octave.','Joue des basses régulières pour guider les percussions.','La première note lance la boucle. Choisis Aucune pour l’arrêter.'];
 
 // The same MIDI-driven score feeds the live output and the offline renderer.
@@ -38,6 +39,33 @@ function sample(c:BaseAudioContext,k:number){
  return b;
 }
 class Layer{
+ grain?:Morph;serial=0;lastGrain=-Infinity;
+ cache=new Map<string,AudioBuffer>();
+ dust(n:number,v:number,t:number){
+   const m=this.grain!,r=m.reactivity??.55,wear=m.wear??.4;
+   if(t-this.lastGrain<.68)return;
+   const gap=t-this.lastGrain;
+   this.lastGrain=t;
+   const seed=((m.seed??2147)+Math.imul(++this.serial,7919))>>>0;
+   const choices=[this.mode-5];
+   if(m.second&&m.second!==this.mode-4)choices.push(m.second-1);
+   choices.forEach((kind,i)=>{
+    const key=[kind,seed%5,wear,m.seed].join('/');
+    let b=this.cache.get(key);
+    if(!b){
+     b=this.ctx.createBuffer(1,88200,22050);
+     b.getChannelData(0).set(texture(kind,(m.seed??2147)+seed%5,wear));
+     if(this.cache.size>=16)this.cache.delete(this.cache.keys().next().value!);
+     this.cache.set(key,b);
+    }
+    const source=this.ctx.createBufferSource(),g=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
+    source.buffer=b;source.playbackRate.value=.93+(seed%19)/160+r*(n-60)/420;
+    pan.pan.value=Math.sin(seed+i*3)*.58;
+    g.gain.value=(.48+r*(v/127-.5)*.4)*Math.min(1,gap/2)/choices.length;
+    source.connect(g).connect(pan).connect(this.bus);source.start(t);
+   });
+ }
+
  fileId='';loop?:AudioBufferSourceNode;
  stopLoop(t:number){
    if(this.loop){this.bus.gain.setTargetAtTime(0,t,.02);this.loop.stop(t+.12);this.loop=undefined;}
@@ -46,10 +74,11 @@ class Layer{
  out:GainNode;bus:GainNode;ctx:BaseAudioContext;buffers:AudioBuffer[]=[];
  constructor(c:BaseAudioContext){this.ctx=c;this.out=c.createGain();this.out.connect(c.destination);this.bus=c.createGain();this.bus.connect(this.out);}
  set(m:Morph,t:number){
+   this.grain=m;
    const mode=m.air??0,level=m.airLevel??.48;
    const id=mode===4?m.soundId??'':'';
    if(mode!==this.mode||id!==this.fileId){
-     this.stopLoop(t);this.fileId=id;
+     this.serial=0;this.lastGrain=-Infinity;this.stopLoop(t);this.fileId=id;
      this.bus.gain.setTargetAtTime(0,t,.014);
      this.bus=this.ctx.createGain();this.bus.connect(this.out);
      this.pattern=new Pattern();this.mode=mode;this.level=-1;this.bus.gain.value=0;
@@ -58,6 +87,7 @@ class Layer{
    if(level!==this.level){this.level=level;this.bus.gain.setTargetAtTime(mode===4?level*.55:level,t,.02);}
  }
  hit(n:number,v:number,t:number){
+   if(this.mode>=5){this.dust(n,v,t);return;}
    if(this.mode===4){
      const b=bufferFor(this.fileId);
      if(!b||this.loop)return;

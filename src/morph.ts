@@ -1,7 +1,7 @@
 // Pianorizon V0.8 — deterministic transformations of the player's own notes.
 import {YAMAHA_VOICES,type YamahaVoice} from './yamaha.ts';
 export type Voice=YamahaVoice;
-export type Morph={editionNo?:2;soundId?:string;air?:number;airLevel?:number;presence?:number;shapeA?:number;shapeB?:number;color?:Voice;id:string;name:string;description:string;voice:Voice;palette:number;brightness:number;reverb:number;chorus:number;attack:number;release:number;velocity:number;delay:number;echo:number;octave:number;strings:number;warmth:number;voice2?:Voice;fusion?:number;family?:number;family2?:number;visualBlend?:number;harmony?:number;pan?:number;drift?:number;};
+export type Morph={wear?:number;reactivity?:number;second?:number;seed?:number;editionNo?:2;soundId?:string;air?:number;airLevel?:number;presence?:number;shapeA?:number;shapeB?:number;color?:Voice;id:string;name:string;description:string;voice:Voice;palette:number;brightness:number;reverb:number;chorus:number;attack:number;release:number;velocity:number;delay:number;echo:number;octave:number;strings:number;warmth:number;voice2?:Voice;fusion?:number;family?:number;family2?:number;visualBlend?:number;harmony?:number;pan?:number;drift?:number;};
 export const MORPHS:Morph[]=[
  {id:'felt',name:'Feutré',description:'Doux, intime, néoclassique',voice:'bosendorfer',palette:0,brightness:37,reverb:28,chorus:0,attack:.035,release:.42,velocity:.73,delay:0,echo:0,octave:0,strings:0,warmth:2.5},
  {id:'cinema',name:'Cinématique',description:'Ample, profond, orchestral',voice:'cfx',palette:1,brightness:72,reverb:86,chorus:5,attack:.006,release:.8,velocity:.96,delay:0,echo:0,octave:.19,strings:0,warmth:1.6},
@@ -22,7 +22,10 @@ export function transformedNotes(n:number,v:number,m:Morph){
 export function blend(x:number){const t=unit(x);return {original:Math.cos(t*Math.PI/2),morph:Math.sin(t*Math.PI/2)};}
 // Native MIDI mapping only. Software delay / octave / pad are generated separately.
 export function nativeSettings(m:Morph,mix:number){return {voice:m.voice,volume:100,pan:64,expression:byte(110*blend(mix).morph),reverb:byte(m.reverb),chorus:byte(m.chorus),brightness:byte(m.brightness)};}
-export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};if(r.editionNo===2)m.editionNo=2;if(Number.isInteger(r.air)&&r.air!>=0&&r.air!<=4)m.air=r.air;if(m.air===4&&typeof r.soundId==='string'&&/^[a-f0-9]{64}$/.test(r.soundId))m.soundId=r.soundId;if(Number.isFinite(r.airLevel))m.airLevel=unit(r.airLevel!);if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['presence','shapeA','shapeB','attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={presence:[0,1],shapeA:[.5,1.5],shapeB:[.5,1.5],attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string')m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<12)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
+export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};for(const k of ['wear','reactivity'] as const)if(Number.isFinite(r[k]))m[k]=unit(r[k]!);
+ if(Number.isInteger(r.second)&&r.second!>=0&&r.second!<=12)m.second=r.second;
+ if(Number.isInteger(r.seed))m.seed=r.seed!>>>0;
+ if(r.editionNo===2)m.editionNo=2;if(Number.isInteger(r.air)&&r.air!>=0&&r.air!<=16)m.air=r.air;if(m.air===4&&typeof r.soundId==='string'&&/^[a-f0-9]{64}$/.test(r.soundId))m.soundId=r.soundId;if(Number.isFinite(r.airLevel))m.airLevel=unit(r.airLevel!);if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['presence','shapeA','shapeB','attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={presence:[0,1],shapeA:[.5,1.5],shapeB:[.5,1.5],attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string')m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<24)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
 
 export const INSTRUMENTS:Morph[]=MORPHS.map((m,i)=>{
  const [name,description,voice,color]=([
@@ -100,3 +103,23 @@ export function loadTone(m:Morph,raw:unknown){
  }
  return normalizeMorph(m,saved);
 }
+
+const patine=[
+ ['Cachemire','Effleure le médium. Une octave grave enveloppe les notes douces.','bosendorfer','cfx',25,27,.64],
+ ['Ivoire','Détache le haut de tes accords. Une attaque claire, presque sèche.','cfx','pop',72,12,.98],
+ ['Acajou','Pose une basse. Un second piano lui donne du corps.','bosendorfer','pop',39,35,.89],
+ ['Sépia','Joue doucement pour faire apparaître un double légèrement en retard.','pop','bosendorfer',22,18,.73],
+ ['Polaroïd','Accentue une note pour révéler deux reflets décalés.','cfx','bosendorfer',51,38,.85],
+ ['Fantôme','Laisse un silence. La dernière note revient de loin.','bosendorfer','cfx',38,84,.82],
+ ['Spirale','Tiens un accord de trois notes. Le piano le parcourt en montant.','cfx','bosendorfer',62,45,.92],
+ ['Ressac','Laisse respirer chaque note pour écouter une vague de doubles.','bosendorfer','cfx',44,63,.83],
+ ['Métronome brisé','Garde une basse. La pulsation trébuche tous les quatre temps.','pop','cfx',58,25,.94],
+ ['Fêlure','Marque un accent. Un fragment de piano se répète en accélérant.','bosendorfer','pop',32,34,.81],
+ ['Pixel','Pique un aigu. Deux grains de piano se répondent à l’octave.','pop','cfx',82,21,.91],
+ ['Rémanence','Joue trois notes puis attends. Un fragment de ta phrase se désagrège.','cfx','bosendorfer',42,68,.8]
+] as const;
+export const PATINE:Morph[]=patine.map(([name,description,voice,color,brightness,reverb,velocity],i)=>({
+ ...INSTRUMENTS[0],id:'pat'+i,name,description,voice,color,brightness,reverb,velocity,chorus:i===3?15:i===4?9:0
+}));
+CATALOG.push(...PATINE);
+export const ALL=[...INSTRUMENTS,...PATINE];

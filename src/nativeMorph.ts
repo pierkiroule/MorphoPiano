@@ -55,7 +55,7 @@ class Bank{
    this.phrase++;this.keys.clear();this.pulseKey=null;this.rain=null;this.profile=null;
  }
  changes(m:Morph){return !this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color||rank(this.profile)!==rank(m);}
- configure(m:Morph,mix:number){const changed=this.changes(m);if(changed){if(this.profile)this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,rank(m)?.[0]??m.voice);this.voice(6,m.voice2??m.voice);}
+ configure(m:Morph,mix:number){const changed=this.changes(m);if(changed){if(this.profile)this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,m.id.startsWith('pat')?m.voice:'strings');this.voice(5,rank(m)?.[0]??m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
   if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19,archipel:88,pluie:98,vestige:80,pulsar:22,aurore:73,balancier:46} as Record<string,number>)[m.id]??60;
    this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,7,90+37*(m.presence??.7));this.responseLevel();this.cc(7,74,50+mix*(m.brightness-38));
@@ -84,6 +84,48 @@ class Bank{
   const token=++this.phrase;
   if(at-this.groupStart>45){this.groupStart=at;this.chord=new Set(this.held);this.top=n;this.accent=v;}else if(n>=this.top)this.accent=v;
   this.chord.add(n);this.top=Math.max(n,this.top);
+  if(m.id.startsWith('pat')){
+   const id=Number(m.id.slice(3));
+   const repeat=(ms:number,pitch:number,gain:number,length=100,tail=false)=>{
+    this.later(ms*A,()=>{if(this.profile===null||tail&&this.phrase!==token)return;
+     this.spark(pitch,v*gain*B/Math.max(1,this.density/4),length);
+    });
+   };
+   switch(id){
+    case 0: if(v<73&&n>=55)repeat(14,n-12,.34,220);break;
+    case 1: if(v>60&&n>=58)repeat(5,n,.48,45);break;
+    case 2: if(n<=55)repeat(18,n>=42?n-12:n,.56,410);break;
+    case 3: if(v<85)repeat(49,n,.48,180);break;
+    case 4: if(v>=65){repeat(29,n,.5,46);repeat(112,n,.32,80)}break;
+    case 5: repeat(890,n,.42,430,true);break;
+    case 6: {
+     const roll=(i:number)=>{
+      if(token!==this.phrase||this.keys.size<3)return;
+      const keys=[...this.keys.keys()].sort((a,b)=>a-b).slice(-6);
+      const k=keys[i%keys.length];
+      this.spark(k+(this.mix>.68&&Math.floor(i/keys.length)%2&&k<=96?12:0),this.keys.get(k)!.v*.51,95*B);
+      this.later((320-165*this.mix)*A,()=>roll(i+1));
+     };
+     if(this.keys.size>=3)this.later(270,()=>roll(0));break;
+    }
+    case 7: [230,490,810].forEach((t,i)=>repeat(t,n,[.26,.49,.22][i],145,true));break;
+    case 8: if(n<=52){
+     this.pulseKey=key;
+     const tick=(i:number)=>{
+      if(this.pulseKey!==key||this.keys.get(n)!==key)return;
+      this.spark(n+(i%2?12:0),v*(i%4?.38:.62)*B,82);
+      this.later([300,300,205,395][i%4]*A,()=>tick(i+1));
+     };this.later(300,()=>tick(0));
+    }break;
+    case 9: if(v>80)[104,186,248,293].forEach((t,i)=>repeat(t,n,.6-i*.11,20,true));break;
+    case 10: if(n>=65){repeat(57,n,.56,20);repeat(133,n<=96?n+12:n-12,.42,28)}break;
+    case 11:
+     if(this.gap>1450)this.memory=[];
+     this.memory.push({n,v,at});this.memory=this.memory.slice(-3);
+     if(this.memory.length===3)[0,1,2,1,2,2].forEach((k,i)=>repeat(650+[0,260,480,660,790,880][i],this.memory[k].n,.56-i*.073,135-i*22,true));
+   }
+   return;
+  }
   if(m.id==='archipel'){
    // A changing chord cancels the previous traversal. Only held keys supply pitches.
    const walk=(step:number)=>{
