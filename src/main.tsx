@@ -147,10 +147,9 @@ function App(){
  async function exportMP3(original=false){const source=master.current;const m=source&&{pcm:original?source.raw:source.pcm,work:{...source.work,title:source.work.title+(original?' original':' sublimé')}};if(!m?.pcm||transport.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setEncoding(true);setWorkMessage('Encodage MP3…');let worker:Worker|null=null;try{const blob=await new Promise<Blob>((resolve,reject)=>{if(controller.signal.aborted){reject(new DOMException('Interrompu','AbortError'));return;}worker=new Worker(import.meta.env.BASE_URL+'mp3.worker.js',{type:'module'});worker.onmessage=e=>{if(e.data.error)reject(Error(e.data.error));else if(e.data.blob)resolve(e.data.blob);else if(e.data.progress!==undefined)setWorkMessage('MP3 · '+Math.round(e.data.progress*100)+' %');};worker.onerror=()=>reject(Error('Encodeur MP3 indisponible.'));controller.signal.addEventListener('abort',()=>reject(new DOMException('Interrompu','AbortError')),{once:true});const channels=m.pcm!.channels.map(c=>c.slice());worker.postMessage({rate:m.pcm.rate,channels},channels.map(c=>c.buffer));});download(blob,fileTitle(m.work.title)+'.mp3');setWorkMessage('MP3 exporté.');}catch(e){setWorkMessage(String(e));}finally{(worker as Worker|null)?.terminate();transport.current=null;setBusy(false);setEncoding(false);}}
  async function exportVideo(original=false){const source=master.current;const m=source&&{pcm:original?source.raw:source.pcm,work:{...source.work,title:source.work.title+(original?' original':' sublimé')}};if(!m?.pcm||transport.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setEncoding(true);setWorkMessage('Rendu vidéo…');try{const result=await renderFilm(m.pcm,m.work.clips,m.work.title,controller.signal,setPosition);download(result.blob,fileTitle(m.work.title)+'.'+result.ext);setWorkMessage(result.ext==='mp4'?'MP4 exporté.':'WebM exporté : MP4 non proposé par cet encodeur.');}catch(e){setWorkMessage(String(e));}finally{transport.current=null;setBusy(false);setEncoding(false);setPosition(0);}}
  function saveStudy(){if(studies.length>=40){setNotice('Collection pleine : libère un emplacement avant de conserver.');return;}const name=studyName.trim()||(custom?'Orizon '+String(studies.length+1).padStart(2,'0'):art.name+' · '+String(studies.length+1).padStart(2,'0'));setStudies(prev=>[{id:crypto.randomUUID(),name:name.slice(0,40),morph:{...profile,name},mix},...prev].slice(0,40));setStudyName('');setNotice('Orizon ajouté à ta constellation.');}
- function canSwitch(){if(held.current.size||sustainDown.current){setNotice('Relâche les touches et le sustain pour changer d’Orizon.');return false;}return true;}
- function chooseBase(i:number){if(!canSwitch())return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom(null);setIndex(i);if(!state.current.mix)manual(.65);return true;}
- function recallStudy(study:Study){const i=MORPHS.findIndex(m=>m.id===study.morph.id);if(i<0||!canSwitch())return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom({...study.morph,name:study.name});setIndex(i);manual(study.mix);setNotice(study.name+' · restauré');}
- function preview(m:Morph){if(!canSwitch())return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom(m);setIndex(Math.max(0,MORPHS.findIndex(x=>x.id===m.id)));manual(.75);setView('play');setNotice('Essaie ta création puis sauvegarde-la dans « Façonner le son ».');}
+ function chooseBase(i:number){if(busy)return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom(null);setIndex(i);if(!state.current.mix)manual(.65);return true;}
+ function recallStudy(study:Study){const i=MORPHS.findIndex(m=>m.id===study.morph.id);if(i<0||busy)return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom({...study.morph,name:study.name});setIndex(i);manual(study.mix);setNotice(study.name+' · restauré');}
+ function preview(m:Morph){if(busy)return;restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom(m);setIndex(Math.max(0,MORPHS.findIndex(x=>x.id===m.id)));manual(.75);setView('play');setNotice('Essaie ta création puis sauvegarde-la dans « Façonner le son ».');}
  async function share(){const url=new URL(location.href);url.hash=presetFragment(profile,mix);try{if(navigator.share){await navigator.share({title:'pianOrizon•° — '+art.name,url:url.href});}else{await navigator.clipboard.writeText(url.href);setNotice('Lien de ton Orizon copié.');}}catch(e){if((e as Error).name!=='AbortError')setNotice('Partage indisponible : '+String(e));}}
  type Dial=[keyof Morph,string,number,number,number];
  const gesture=variant.color&&gestures[variant.id];
@@ -168,7 +167,7 @@ function App(){
    </label>
  }
  function resetTone(){
-   if(!canSwitch())return;
+   if(busy)return;
    const next=undoTone??{...MORPHS[index]};
    setUndoTone(undoTone?null:variant);
    if(custom)setCustom(next);
@@ -203,7 +202,7 @@ function App(){
   <summary>Façonner le son <span>{comparing?'Son d’origine':'Lutherie'}</span></summary>
   <div className="editor">
    {!mix&&<button onClick={()=>manual(.75)}>Activer l’Orizon pour entendre les réglages</button>}
-   <div className="compare">{[true,false].map(original=><button key={String(original)} aria-pressed={comparing===original} disabled={busy} onClick={()=>{if(canSwitch())setReference(original?variant:null)}}>{original?'Son d’origine':'Ma version'}</button>)}</div>
+   <div className="compare">{[true,false].map(original=><button key={String(original)} aria-pressed={comparing===original} disabled={busy} onClick={()=>{if(!busy)setReference(original?variant:null)}}>{original?'Son d’origine':'Ma version'}</button>)}</div>
    <div className="musical-controls">
    {profile.color&&<label className="musical-control">
      <strong>Présence de l’Orizon</strong>

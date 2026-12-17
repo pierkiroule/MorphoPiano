@@ -1,14 +1,14 @@
-// Native CLP-825 path. PianoMidi sends Local Control OFF before routing. Channels 2, 3, 4, 5, 6 are reserved by this session.
+// Native CLP-825 path. PianoMidi sends Local Control OFF before routing. Two voice banks reserve channels 2–7 and 8–9, 11–14.
 import type {PianoMidi} from './midi.ts';
 import {YAMAHA_VOICES} from './yamaha.ts';
 import {blend,byte,transformedNotes,type Morph} from './morph.ts';
 type Routed={channel:number;n:number};
-export class NativeMorph{
+class Bank{
  private active=new Map<number,Routed[]>();private refs=new Map<string,number>();private echoes=new Set<ReturnType<typeof setTimeout>>();
  private values=new Map<string,number>();private profile:Morph|null=null;private mix=.8;private sustained=false;private held=new Set<number>();private deferred=new Set<number>();
- private midi:PianoMidi;private noteCount=0;
+ private midi:Pick<PianoMidi,'send'>;private noteCount=0;
  private response?:(n:number,v:number)=>void;
- constructor(midi:PianoMidi,response?:(n:number,v:number)=>void){this.midi=midi;this.response=response;}
+ constructor(midi:Pick<PianoMidi,'send'>,response?:(n:number,v:number)=>void){this.midi=midi;this.response=response;}
  private send(d:number[]){return this.midi.send(d);}
  private cc(ch:number,cc:number,v:number){const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
@@ -18,7 +18,13 @@ export class NativeMorph{
   // Bring the response forward in the middle of pedal travel. Preserve silence at zero.
   this.cc(7,11,(100+27*p)*x*(1+.45*p*(1-x))*this.envelope);
  }
- configure(m:Morph,mix:number){const changed=!this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;if(changed){this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
+ get sounding(){return this.refs.size>0;}
+ retire(){
+   // Cancel generators, leaving scheduled note-offs and held voices intact.
+   this.phrase++;this.keys.clear();this.pulseKey=null;this.rain=null;this.profile=null;
+ }
+ changes(m:Morph){return !this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color;}
+ configure(m:Morph,mix:number){const changed=this.changes(m);if(changed){if(this.profile)this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,'strings');this.voice(5,m.voice);this.voice(6,m.voice2??m.voice);}
   this.profile=m;this.mix=mix;const b=blend(mix);
   if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19,archipel:88,pluie:98,vestige:80,pulsar:22,aurore:73,balancier:46} as Record<string,number>)[m.id]??60;
    this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,7,90+37*(m.presence??.7));this.responseLevel();this.cc(7,74,45+mix*36);}
@@ -151,3 +157,46 @@ export class NativeMorph{
  panic(){this.memory=[];this.pulseKey=null;this.rain=null;this.keys.clear();this.chord.clear();this.lastAttack=-Infinity;this.groupStart=-Infinity;this.density=0;this.solo=null;this.envelope=1;this.phrase++;this.noteCount=0;for(const t of this.echoes)clearTimeout(t);this.echoes.clear();for(const key of this.refs.keys()){const [ch,n]=key.split(':').map(Number);this.send([128+ch-1,n,0]);}this.refs.clear();this.active.clear();this.held.clear();this.deferred.clear();this.sustained=false;for(const ch of [2,3,4,5,6,7]){this.send([176+ch-1,64,0]);this.send([176+ch-1,123,0]);this.send([176+ch-1,120,0]);}this.values.clear();}
 }
 
+
+// Retain the previous chord on its original programs until its keys and sustain lift.
+export class NativeMorph{
+ private banks:[Bank,Bank];
+ private index=0;
+ private pedal=false;
+ private used=[false,false];
+ constructor(midi:PianoMidi,response?:(n:number,v:number)=>void){
+   const channels=[8,9,11,12,13,14];
+   const alternate={send:(d:number[])=>{
+     const channel=channels[(d[0]&15)-1];
+     return midi.send([(d[0]&240)+(channel-1),...d.slice(1)]);
+   }};
+   this.banks=[new Bank(midi,response),new Bank(alternate,response)];
+ }
+ configure(m:Morph,mix:number){
+   const current=this.banks[this.index];
+   if(current.changes(m)&&current.sounding){
+     current.retire();
+     this.index=1-this.index;
+     // A third overlapping patch reuses only the oldest bank.
+     if(this.used[this.index])this.banks[this.index].panic();
+   }
+   const bank=this.banks[this.index];
+   const changed=bank.changes(m);
+   bank.configure(m,mix);
+   this.used[this.index]=true;
+   if(changed&&this.pedal)bank.sustain(true);
+ }
+ on(n:number,v:number){this.banks[this.index].on(n,v);}
+ off(n:number){
+   this.banks[this.index].off(n);
+   if(this.used[1-this.index])this.banks[1-this.index].off(n);
+ }
+ sustain(on:boolean){
+   this.pedal=on;
+   this.banks.forEach((b,i)=>{if(this.used[i])b.sustain(on);});
+ }
+ panic(){
+   this.pedal=false;
+   this.banks.forEach((b,i)=>{if(this.used[i])b.panic();});
+ }
+}

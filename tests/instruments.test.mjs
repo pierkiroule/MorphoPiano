@@ -82,3 +82,42 @@ test('Pedal brings the response forward independently of the piano',()=>{
  assert.equal(cc(3,11),main);
  p.panic();
 });
+
+test('Switch under sustain keeps the first chord and routes the same pitch independently',()=>{
+ const sent=[];
+ const p=new NativeMorph({send:d=>{sent.push(d);return true}});
+ p.configure(INSTRUMENTS[0],.7);
+ p.sustain(true);p.on(60,90);p.off(60);
+ sent.length=0;
+ p.configure(INSTRUMENTS[1],.7);
+ assert.ok(!sent.some(d=>d[0]===130||d[1]===120||d[1]===123));
+ assert.ok(sent.some(d=>d[0]===184&&d[1]===64&&d[2]===127));
+ p.on(60,90);
+ assert.ok(sent.some(d=>d[0]===152&&d[1]===60));
+ p.sustain(false);
+ assert.ok(sent.some(d=>d[0]===130&&d[1]===60));
+ assert.ok(!sent.some(d=>d[0]===136&&d[1]===60));
+ p.off(60);
+ assert.ok(sent.some(d=>d[0]===136&&d[1]===60));
+ p.panic();
+});
+test('Rapid switches cancel the previous arpeggio and leave no hanging notes',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const sent=[];
+ const p=new NativeMorph({send:d=>{sent.push(d);return true}});
+ p.configure(INSTRUMENTS[6],1);
+ for(const n of [60,64,67])p.on(n,80);
+ sent.length=0;
+ p.configure(INSTRUMENTS[0],1);
+ t.mock.timers.tick(500);
+ assert.ok(!sent.some(d=>(d[0]&240)===144||(d[0]&240)===128));
+ p.on(72,90);
+ p.configure(INSTRUMENTS[2],1);
+ p.on(74,90);
+ for(const n of [60,64,67,72,74])p.off(n);
+ t.mock.timers.tick(1500);
+ assert.ok(sent.some(d=>d[0]===136&&d[1]===72));
+ assert.ok(sent.some(d=>d[0]===130&&d[1]===74));
+ assert.ok(!sent.some(d=>(d[0]&15)===9));
+ p.panic();
+});
