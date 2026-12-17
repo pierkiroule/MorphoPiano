@@ -187,3 +187,34 @@ body:has(.sheet[open]){overflow:hidden}
 .chopper .trim-line label{flex:1;min-width:0}
 .atelier-app .trim-line button{padding:0;width:38px;min-height:40px;font-size:19px}
 .chopper .padfx label{font-variant-numeric:tabular-nums}
+
+/* Maison de lutherie */
+body{background:radial-gradient(ellipse at 50% 0,#211b16 0,#100f10 44%,#0b0b0d 82%);background-attachment:fixed}
+.instrument{--amber:#e5c398;--ink:#f6eee3}
+.instrument .atelier-header{gap:6px 10px;padding-bottom:16px}
+.instrument button.signature{display:block;background:none;padding:0;border:none;text-align:left;color:var(--ink);margin-right:auto;min-height:44px;font:400 clamp(27px,4vw,40px)/1.15 Georgia,serif;letter-spacing:-.055em}
+.signature em{display:inline-block;position:relative;font-style:normal;color:var(--amber)}
+.signature em:after{content:'';position:absolute;inset:51% -14% auto;height:1px;background:var(--amber)}
+.signature sup{font:400 .48em Georgia,serif;color:var(--amber);margin-left:.12em}
+.instrument .motto{width:100%;margin:0;color:#e3c9a9;font:italic clamp(14px,2vw,18px)/1.4 Georgia,serif;text-wrap:balance}
+.instrument .requirements{display:flex;align-items:center;text-align:left;justify-content:space-between;width:100%;gap:12px;padding:12px 15px;margin-top:12px;font:13px/1.45 system-ui;color:#eee5d9;border:1px solid #e5c39835;background:#e5c39809;border-radius:12px}
+.requirements strong,.requirements span:last-child,.compat strong,.collection-intro span{color:var(--amber)}
+.requirements span:last-child{white-space:nowrap}
+.instrument .sheet{background:rgba(15,14,15,.7)}
+.instrument .sheet-title{background:#151312f5}
+.compat ul{padding:0 0 0 20px}
+.compat li{margin:10px 0}
+.compat li::marker{color:var(--amber)}
+.compat .compat-note{border-left:2px solid var(--amber);padding-left:12px;color:#eddfce}
+.house,.collection-intro{text-align:center}
+.house{max-width:490px;margin:auto;padding:16px 8px 26px}
+.house p{font:17px/1.55 Georgia,serif;color:#dfd7ca;text-wrap:balance}
+.house p:first-of-type,.collection-intro span{font:11px/1.6 system-ui;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.sheet .house h3,.sheet .collection-intro h3{font:400 clamp(26px,4vw,36px)/1.17 Georgia,serif;text-wrap:balance;color:var(--ink);margin:10px auto}
+.instrument.immersive .motto{display:none}
+@media(max-width:540px){
+ .instrument .atelier-header{gap:5px}
+ .instrument button.signature{font-size:clamp(22px,6.6vw,29px)}
+ .instrument .requirements{font-size:12px;padding:9px 10px;margin-top:8px}
+ .instrument .motto{font-size:14px}
+}
