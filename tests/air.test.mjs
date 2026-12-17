@@ -24,3 +24,13 @@ test('Air changes survive full take restoration; plain MIDI skips rendering',asy
  assert.ok(usesAir(sequence([clip])));
  await mixAir({peak:.7},[]);
 });
+test('A saved take links the exact local file without embedding audio',async()=>{
+ const id='bc'.repeat(32);
+ const t=new Take({...INSTRUMENTS[0],air:4,soundId:id},.65,0);
+ t.on(60,80,0);t.off(60,500);
+ const clip=cleanClip(JSON.parse(JSON.stringify(t.finish(600,'Local'))));
+ assert.equal(clip.settings[0].morph.air,4);
+ assert.equal(clip.settings[0].morph.soundId,id);
+ const {prepareFiles}=await import('../src/air.ts');
+ await assert.rejects(prepareFiles([{kind:'setting',morph:{air:4}}],''),/manquant/);
+});

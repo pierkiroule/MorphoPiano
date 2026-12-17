@@ -1,9 +1,10 @@
+import {bufferFor,loadSound,releaseExcept} from './sounds.ts';
 import type {Morph} from './morph.ts';
 import type {Event} from './score.ts';
 import type {PCM} from './edition.ts';
 
-export const skies=['Aucune','Embruns','Cosmos','Pulsation'];
-export const hints=['','Une vague se lève avec ton toucher.','Une lueur prolonge tes notes à l’octave.','Joue des basses régulières pour guider les percussions.'];
+export const skies=['Aucune','Embruns','Cosmos','Pulsation','Mes sons'];
+export const hints=['','Une vague se lève avec ton toucher.','Une lueur prolonge tes notes à l’octave.','Joue des basses régulières pour guider les percussions.','La première note lance la boucle. Choisis Aucune pour l’arrêter.'];
 
 // The same MIDI-driven score feeds the live output and the offline renderer.
 export class Pattern{
@@ -37,20 +38,33 @@ function sample(c:BaseAudioContext,k:number){
  return b;
 }
 class Layer{
+ fileId='';loop?:AudioBufferSourceNode;
+ stopLoop(t:number){
+   if(this.loop){this.bus.gain.setTargetAtTime(0,t,.02);this.loop.stop(t+.12);this.loop=undefined;}
+ }
  pattern=new Pattern();mode=0;level=-1;
  out:GainNode;bus:GainNode;ctx:BaseAudioContext;buffers:AudioBuffer[]=[];
  constructor(c:BaseAudioContext){this.ctx=c;this.out=c.createGain();this.out.connect(c.destination);this.bus=c.createGain();this.bus.connect(this.out);}
  set(m:Morph,t:number){
    const mode=m.air??0,level=m.airLevel??.48;
-   if(mode!==this.mode){
+   const id=mode===4?m.soundId??'':'';
+   if(mode!==this.mode||id!==this.fileId){
+     this.stopLoop(t);this.fileId=id;
      this.bus.gain.setTargetAtTime(0,t,.014);
      this.bus=this.ctx.createGain();this.bus.connect(this.out);
      this.pattern=new Pattern();this.mode=mode;this.level=-1;this.bus.gain.value=0;
-     if(mode){const k=mode-1;this.buffers[k]??=sample(this.ctx,k);if(mode===3)this.buffers[3]??=sample(this.ctx,3);}
+     if(mode&&mode<4){const k=mode-1;this.buffers[k]??=sample(this.ctx,k);if(mode===3)this.buffers[3]??=sample(this.ctx,3);}
    }
-   if(level!==this.level){this.level=level;this.bus.gain.setTargetAtTime(level,t,.02);}
+   if(level!==this.level){this.level=level;this.bus.gain.setTargetAtTime(mode===4?level*.55:level,t,.02);}
  }
  hit(n:number,v:number,t:number){
+   if(this.mode===4){
+     const b=bufferFor(this.fileId);
+     if(!b||this.loop)return;
+     const source=this.ctx.createBufferSource();
+     source.buffer=b;source.loop=true;source.connect(this.bus);source.start(t);this.loop=source;
+     return;
+   }
    for(const [k,wait,speed,amp] of this.pattern.hit(this.mode,n,v,t)){
      const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
      s.buffer=this.buffers[k]??=sample(this.ctx,k);
@@ -60,11 +74,23 @@ class Layer{
  }
 }
 let live:Layer|undefined,ctx:AudioContext|undefined;
-export function silence(){live?.out.disconnect();live=undefined;}
+export function silence(){if(live){live.stopLoop(live.ctx.currentTime);live.out.disconnect();}live=undefined;}
 export async function unlock(){
  ctx??=new AudioContext({latencyHint:'interactive'});
  await ctx.resume();
 }
+export async function pickSound(id:string,file?:File){
+ await unlock();const item=await loadSound(ctx!,id,file);releaseExcept([item.id]);return item;
+}
+export async function prepareFiles(events:Event[],keep:string){
+ const ids=new Set<string>();
+ for(const e of events)if(e.kind==='setting'&&e.morph.air===4)ids.add(e.morph.soundId??'');
+ if(!ids.size)return;
+ if(ids.has(''))throw Error('Fichier d’ambiance manquant.');
+ await unlock();releaseExcept([keep,...ids]);
+ for(const id of ids)await loadSound(ctx!,id);
+}
+export function endLoop(){if(live)live.stopLoop(live.ctx.currentTime);}
 export function configureAir(m:Morph){
  if(!ctx)return;
  if(!m.air){silence();return;}
@@ -74,15 +100,16 @@ export function airNote(n:number,v:number){if(live)live.hit(n,v,live.ctx.current
 export function usesAir(events:Event[]){return events.some(e=>e.kind==='setting'&&e.morph.air);}
 export async function mixAir(raw:PCM,events:Event[]){
  if(raw.peak>=.9999||!usesAir(events))return;
- const c=new OfflineAudioContext(1,raw.frames,raw.rate),layer=new Layer(c);
+ const c=new OfflineAudioContext(raw.channels.length,raw.frames,raw.rate),layer=new Layer(c);
  for(const e of events){
    const t=.2+e.t/1000;
    if(e.kind==='setting')layer.set(e.morph,t);
+   if(e.kind==='boundary')layer.stopLoop(t);
    if(e.kind==='on')layer.hit(e.n,e.v,t);
  }
- const a=(await c.startRendering()).getChannelData(0);
+ const rendered=await c.startRendering();
  let peak=0;
- for(const ch of raw.channels)for(let i=0;i<ch.length;i++)peak=Math.max(peak,Math.abs(ch[i]+=a[i]));
+ raw.channels.forEach((ch,k)=>{const a=rendered.getChannelData(k);for(let i=0;i<ch.length;i++)peak=Math.max(peak,Math.abs(ch[i]+=a[i]));});
  const gain=peak>.98?.98/peak:1;
  if(gain<1)for(const ch of raw.channels)for(let i=0;i<ch.length;i++)ch[i]*=gain;
  raw.peak=peak*gain;
