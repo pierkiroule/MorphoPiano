@@ -75,7 +75,22 @@ class Layer{
 }
 let live:Layer|undefined,ctx:AudioContext|undefined;
 export function silence(){if(live){live.stopLoop(live.ctx.currentTime);live.out.disconnect();}live=undefined;}
+let capturing=false;
+export async function isolatedCapture<T>(run:()=>Promise<T>){
+ if(capturing)throw Error('Capture déjà en cours.');
+ capturing=true;
+ const output=ctx,wasPlaying=output?.state==='running';
+ try{
+   silence();
+   if(output&&wasPlaying)await output.suspend();
+   return await run();
+ }finally{
+   capturing=false;
+   if(output&&wasPlaying)void output.resume().catch(()=>{});
+ }
+}
 export async function unlock(){
+ if(capturing)throw Error('Sortie audio suspendue pendant la capture.');
  ctx??=new AudioContext({latencyHint:'interactive'});
  await ctx.resume();
 }
@@ -92,17 +107,30 @@ export async function prepareFiles(events:Event[],keep:string){
 }
 export function endLoop(){if(live)live.stopLoop(live.ctx.currentTime);}
 export function configureAir(m:Morph){
- if(!ctx)return;
+ if(capturing||!ctx)return;
  if(!m.air){silence();return;}
  live??=new Layer(ctx);live.set(m,ctx.currentTime);
 }
-export function airNote(n:number,v:number){if(live)live.hit(n,v,live.ctx.currentTime);}
+export function airNote(n:number,v:number){if(!capturing&&live)live.hit(n,v,live.ctx.currentTime);}
 export function usesAir(events:Event[]){return events.some(e=>e.kind==='setting'&&e.morph.air);}
-export async function mixAir(raw:PCM,events:Event[]){
+export async function renderAtmosphere(events:Event[],duration:number):Promise<PCM>{
+ if(!usesAir(events)||!(duration>0&&duration<=180000))throw Error('Ambiance absente ou durée hors limites.');
+ const rate=44100,frames=Math.ceil((duration+3500)*rate/1000);
+ // Decode to memory only. Do not request input or resume the live output.
+ const decoder=new OfflineAudioContext(2,1,rate);
+ const ids=new Set<string>();
+ for(const e of events)if(e.kind==='setting'&&e.morph.air===4)ids.add(e.morph.soundId??'');
+ for(const id of ids){if(!id)throw Error('Fichier manquant.');await loadSound(decoder,id);}
+ const pcm={rate,frames,channels:[new Float32Array(frames),new Float32Array(frames)],peak:0};
+ await mixAir(pcm,events,0);
+ if(!pcm.peak)throw Error('Aucune ambiance audible dans cette prise.');
+ return pcm;
+}
+export async function mixAir(raw:PCM,events:Event[],offset=.2){
  if(raw.peak>=.9999||!usesAir(events))return;
  const c=new OfflineAudioContext(raw.channels.length,raw.frames,raw.rate),layer=new Layer(c);
  for(const e of events){
-   const t=.2+e.t/1000;
+   const t=offset+e.t/1000;
    if(e.kind==='setting')layer.set(e.morph,t);
    if(e.kind==='boundary')layer.stopLoop(t);
    if(e.kind==='on')layer.hit(e.n,e.v,t);

@@ -3,7 +3,7 @@ import {bufferFor} from './sounds';
 import {padContext} from './air';
 import {listSounds,removeSound,type Sound} from './sounds';
 import {panel,layouts,toggle,tools,type Tool} from './panel';
-import {pickSound,prepareFiles,endLoop,airNote,configureAir,unlock,silence,mixAir,usesAir,skies,hints} from './air';
+import {isolatedCapture,pickSound,prepareFiles,endLoop,airNote,configureAir,unlock,silence,mixAir,usesAir,skies,hints} from './air';
 import {lessons} from './guide';
 import {gestures,controls,adjust} from './lutherie';
 import {Studio} from './StudioPanel';
@@ -175,7 +175,10 @@ function App(){
    if(!device&&e.kind==='setting')configureAir(e.morph);
    applyEvent(e);
  },controller.signal,progress);
- if(device){await delay(600,controller.signal);const snapshot={...workRef.current,title:clips.length===1?clips[0].name:workRef.current.title,clips:structuredClone(clips)};const raw=await captureEdition(device,replay,controller.signal);if(!controller.signal.aborted)await mixAir(raw,events);if(controller.signal.aborted)throw new DOMException('Interrompu','AbortError');panicSound();install(raw,snapshot.clips[0]);
+ if(device){const snapshot={...workRef.current,title:clips.length===1?clips[0].name:workRef.current.title,clips:structuredClone(clips)};const raw=await isolatedCapture(async()=>{
+   await delay(600,controller.signal);
+   return captureEdition(device,replay,controller.signal);
+ });if(!controller.signal.aborted)await mixAir(raw,events);if(controller.signal.aborted)throw new DOMException('Interrompu','AbortError');panicSound();install(raw,snapshot.clips[0]);
  if(raw.peak>=.9999)setWorkMessage('Capture saturée. Baisse le niveau USB puis recommence.');
  else{try{await archive(snapshot.clips[0].id,raw);setWorkMessage('Original conservé dans ce navigateur. Entrée USB fermée.');}catch{setWorkMessage('Stockage indisponible. Exporte ton original avant de quitter cette prise.');}}}
  else{if(usesAir(events))await unlock();await replay();await delay(3200,controller.signal);setWorkMessage('Lecture terminée.');}
