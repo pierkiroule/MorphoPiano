@@ -68,3 +68,9 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .atelier-app .tone button:disabled{opacity:.5}
 .atelier-app .atelier-details>summary{min-height:42px}
 @media(max-width:600px){.tone-grid{grid-template-columns:1fr;gap:4px}.atelier-app .tone .editor{padding:12px}.atelier-app .mix-actions button{padding-inline:7px;font-size:12px}}
+.musical-controls{display:grid;gap:22px;padding:6px 2px}
+.atelier-app .tone .musical-control{display:grid;grid-template-columns:1fr 1fr;color:#cac3bb;font:13px system-ui;cursor:pointer}
+.musical-control strong,.atelier-app .tone .musical-control input{grid-column:1/-1}
+.musical-control strong{text-align:center;color:#f5eee4;font:400 19px Georgia,serif}
+.atelier-app .tone .musical-control input{width:100%;margin:0;height:40px;accent-color:var(--edition);cursor:ew-resize}
+.musical-control span:last-child{text-align:right}

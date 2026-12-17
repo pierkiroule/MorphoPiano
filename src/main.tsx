@@ -1,4 +1,4 @@
-import {gestures} from './lutherie';
+import {gestures,controls,adjust} from './lutherie';
 import {Studio} from './StudioPanel';
 import {archive,audition,type Listen} from './studio';
 import React,{useEffect,useRef,useState} from 'react';
@@ -36,7 +36,11 @@ function App(){
  const native=useRef<NativeMorph|null>(null),midi=useRef<PianoMidi|null>(null),stage=useRef<HTMLDivElement>(null),dance=useRef<Sunset|null>(null),pulse=useRef<Pulse>(calm()),take=useRef<Take|null>(null),takeTimer=useRef<number>(0),replaceId=useRef<string|null>(null),workRef=useRef(work),transport=useRef<AbortController|null>(null),playArtRef=useRef<{morph:Morph;mix:number;index:number}|null>(null),master=useRef<{raw:PCM;pcm:PCM|null;work:Work}|null>(null),sustainDown=useRef(false),pedalDown=useRef(false),generation=useRef(0),state=useRef({profile,mix,index,oscillate,period}),pedalGesture=useRef<PedalGesture|null>(null),gestureTick=useRef(0),held=useRef(new Set<number>());
  const armed=useRef(false);const connecting=useRef(false),autoConnect=useRef(true),midiSeenRef=useRef(false),disconnecting=useRef<Promise<void>>(Promise.resolve());
  const viewRef=useRef(view);viewRef.current=view;state.current={profile,mix,index,oscillate,period};workRef.current=work;
- function edit(k:keyof Morph,value:number){if(custom)setCustom({...custom,[k]:value});else setProfiles(prev=>({...prev,[profile.id]:{...profile,[k]:value}}));}
+ function applyTone(next:Morph){
+   setUndoTone(null);
+   if(custom)setCustom(next);
+   else setProfiles(prev=>({...prev,[next.id]:next}));
+ }
  useEffect(()=>{try{localStorage.setItem(STORAGE,JSON.stringify(profiles));}catch{}},[profiles]);
  function signal(n:number,v:number){const p=pulse.current;p.energy+=(1-p.energy)*(.12+.37*Math.pow(v/127,.8));p.pitch=p.pitch*.76+(n-21)/87*.24;p.density+=(1-p.density)*.14;dance.current?.note(n,v);}
  function noteOn(n:number,v:number){if(!native.current)return;const now=performance.now();if(armed.current&&!transport.current&&viewRef.current==='play'&&!take.current){armed.current=false;beginTake(now);}take.current?.on(n,v,now);held.current.add(n);native.current?.on(n,v);signal(n,v);}
@@ -138,17 +142,17 @@ function App(){
  async function share(){const url=new URL(location.href);url.hash=presetFragment(profile,mix);try{if(navigator.share){await navigator.share({title:'pianOrizon•° — '+art.name,url:url.href});}else{await navigator.clipboard.writeText(url.href);setNotice('Lien de ton Orizon copié.');}}catch(e){if((e as Error).name!=='AbortError')setNotice('Partage indisponible : '+String(e));}}
  type Dial=[keyof Morph,string,number,number,number];
  const gesture=variant.color&&gestures[variant.id];
- const simple:Dial[]=[
+ const detailDials:Dial[]=[
    ...(gesture?[[ 'shapeA',gesture[0],.5,1.5,.01],['shapeB',gesture[1],.5,1.5,.01]] as Dial[]:[]),
    ['brightness','Brillance',0,127,1],['reverb','Réverbération',0,127,1]
  ];
  const extra:Dial[]=[['velocity','Dynamique',.4,1.15,.01],['chorus','Chorus',0,127,1],['echo','Échos',0,.45,.01],['delay','Espacement des échos',0,.8,.01],['octave','Octave grave ou aiguë',-.32,.32,.01],['strings','Nappe de cordes',0,.4,.01]];
- if(!gesture)simple.push(...extra.splice(0,2));
+
  function dial([k,label,min,max,step]:Dial){
    const value=Number(profile[k]??1);
    const reading=k==='shapeA'||k==='shapeB'?Math.round(value*100)+' %':k==='delay'?Math.round(value*1000)+' ms':value.toFixed(step===1?0:2);
    return <label className="tone-dial" key={k}><span>{label}</span><output>{reading}</output>
-    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} aria-valuetext={reading} disabled={comparing||busy} onChange={e=>{setUndoTone(null);edit(k,Number(e.target.value))}}/>
+    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} aria-valuetext={reading} disabled={comparing||busy} onChange={e=>{applyTone({...profile,[k]:Number(e.target.value)})}}/>
    </label>
  }
  function resetTone(){
@@ -178,8 +182,18 @@ function App(){
   <div className="editor">
    {!mix&&<button onClick={()=>manual(.75)}>Activer l’Orizon pour entendre les réglages</button>}
    <div className="compare">{[true,false].map(original=><button key={String(original)} aria-pressed={comparing===original} disabled={busy} onClick={()=>{if(canSwitch())setReference(original?variant:null)}}>{original?'Son d’origine':'Ma version'}</button>)}</div>
-   <div className="tone-grid">{simple.map(dial)}</div>
-   <details className="fine"><summary>Réglages avancés</summary><div className="tone-grid">{extra.map(dial)}</div></details>
+   <div className="musical-controls">{controls(profile).map(({key,title,left,right,value,max})=>{
+     const position=value/max;
+     const description=position<.15?left:position<.4?'Plutôt '+left.toLowerCase():position<.6?'Au milieu':position<.85?'Plutôt '+right.toLowerCase():right;
+     return <label className="musical-control" key={key}>
+       <strong>{title}</strong>
+       <input type="range" min={0} max={max} step={1} value={value}
+        aria-label={title+' · '+left+' – '+right} aria-valuetext={description}
+        disabled={comparing||busy} onChange={e=>applyTone(adjust(profile,key,Number(e.target.value)))}/>
+       <span>{left}</span><span>{right}</span>
+     </label>
+   })}</div>
+   <details className="fine"><summary>Réglages avancés</summary><div className="tone-grid">{[...detailDials,...extra].map(dial)}</div></details>
    <div className="study-save"><input aria-label="Nom de ma version" maxLength={40} placeholder="Nom de ma version" value={studyName} onChange={e=>setStudyName(e.target.value)}/><button className="primary" disabled={comparing} onClick={saveStudy}>Sauvegarder</button></div>
    <div className="tone-actions"><button disabled={comparing||busy} onClick={resetTone}>{undoTone?'Annuler la réinitialisation':'Réinitialiser'}</button><button disabled={comparing} onClick={()=>void share()}>Partager</button></div>
   </div>

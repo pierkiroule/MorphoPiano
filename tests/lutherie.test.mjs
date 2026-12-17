@@ -38,3 +38,20 @@ test('Arpeggio adapts to a new interval while fingers stay down',t=>{
   assert.equal(hits,3);
   piano.panic();
 });
+
+import {controls,adjust} from '../src/lutherie.ts';
+test('Musical controls are reversible across extremes for all twelve instruments',()=>{
+  for(const base of INSTRUMENTS){
+    const sliders=controls(base);
+    assert.equal(sliders.length,3);
+    let next=base;
+    for(const {key,max} of sliders){
+      next=adjust(next,key,max);
+      assert.equal(controls(next).find(c=>c.key===key).value,max);
+      next=adjust(next,key,0);
+    }
+    for(const {key,value} of sliders)next=adjust(next,key,value);
+    for(const key of ['brightness','reverb','velocity','chorus','shapeA','shapeB'])
+      assert.equal(next[key],base[key]??1);
+  }
+});
