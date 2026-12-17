@@ -121,3 +121,16 @@ test('Rapid switches cancel the previous arpeggio and leave no hanging notes',t=
  assert.ok(!sent.some(d=>(d[0]&15)===9));
  p.panic();
 });
+test('The horizon bisects the opening O at every pedal depth',async()=>{
+ const {Sunset,calm}=await import('../src/sunset.ts');
+ for(const opening of [0,.5,1]){
+  const rims=[],lines=[],copies=[];
+  const ctx=new Proxy({canvas:{width:720,height:601},ellipse:(...a)=>rims.push(a),lineTo:(...a)=>lines.push(a),drawImage:(...a)=>copies.push(a),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+  const scene=Object.assign(Object.create(Sunset.prototype),{ctx,w:360,h:300,last:0,time:0,energy:0,pedal:0,ripples:[],reduced:true,opening});
+  scene.draw(1,calm(),opening,0,0,0);
+  assert.deepEqual(lines.at(-1),[360,150]);
+  assert.equal(copies[0][4],300);
+  if(!opening)assert.equal(rims.length,0);
+  else{const [x,y,a,b]=rims[0];assert.deepEqual([x,y],[180,150]);assert.equal(b/a,opening);}
+ }
+});

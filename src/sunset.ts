@@ -33,14 +33,14 @@ export class Sunset{
   this.energy*=Math.exp(-dt*(this.pedal?.5:1.55));const e=clamp(Math.max(p.energy,this.energy,audio*.7)),target=clamp(mix);
   this.opening+=(target-this.opening)*(1-Math.exp(-dt*5));const o=this.reduced?target:this.opening;
   for(const r of this.ripples)r.age+=dt*(this.pedal?.42:1);this.ripples=this.ripples.filter(r=>r.age<6);
-  g.clearRect(0,0,w,h);g.fillStyle='#0c0d12';g.fillRect(0,0,w,h);const y=h*.55;
+  g.clearRect(0,0,w,h);g.fillStyle='#0c0d12';g.fillRect(0,0,w,h);const y=h*.5;
   const glow=g.createRadialGradient(w/2,y,0,w/2,y,Math.max(w*.65,h*.65));glow.addColorStop(0,color+'30');glow.addColorStop(.48,color+'0b');glow.addColorStop(1,'#0c0d1200');g.fillStyle=glow;g.fillRect(0,0,w,h);
   // Perspective projection of a rotating shell. No texture maps or light model.
-  const R=Math.min(w,h)*.26,pi=Math.PI,T=2*pi,sin=Math.sin,cos=Math.cos;
-  const motion=this.reduced?0:1,beat=e*motion,fade=1-o;
+  const R=Math.min(w,h)*.305,pi=Math.PI,T=2*pi,sin=Math.sin,cos=Math.cos;
+  const motion=this.reduced?0:1,beat=e*motion,fade=o;
   const yaw=q*.096+family*.65,tilt=.22+motion*(.12*sin(q*.24)+.17*o);
   const ct=cos(tilt),st=sin(tilt),zoom=1+motion*(.028*sin(q*.28)+o*.09);
-  const cx=w*.5+motion*R*.075*sin(q*.21),cy=y-R*.67*fade;
+  const cx=w*.5,cy=y;
   const radius=R*zoom*(1+.045*beat),pitch=clamp(p.pitch);
   const lobes=[2,3,6,2,5,4][family],phase=q*[.35,.72,.44,.27,.54,.88][family];
   const halo=(x:number,yy:number,rx:number,ry:number,strength:number)=>{
@@ -50,23 +50,34 @@ export class Sunset{
   };
   g.save();g.globalCompositeOperation='lighter';
   halo(cx,y,w*.55,R*(.14+.26*o),.17+.31*o+.13*beat);
-  halo(cx,cy,R*1.77,R*(1.68-o*1.55),.18+.13*beat);
+  halo(cx,cy,R*1.77,R*(.09+1.66*o),o*(.28+.18*beat));
   // A receding floor of points. Each strike sends a wave across its register.
   const cols=w<550?82:125,rows=w<550?22:31;
   g.fillStyle=color;
   for(let j=0;j<rows;j++){
    const depth=(j+.5)/rows,near=depth*depth;
-   g.globalAlpha=(.16+.38*o+.16*beat)*(1-depth*.9);
+   g.globalAlpha=o*(.36+.2*beat)*(1-depth*.9);
    for(let i=0;i<cols;i++){
     const u=(i+.5*(j%2))/cols,xx=cx+(u-.5)*w*(1+near*.66)+motion*near*R*.26*sin(q*.17);
     const crest=sin(14*u+phase-7*depth)*cos(8*u-4*depth+phase*.6);
-    const yy=y+near*h*.41+R*(.018+o*.075+beat*.055)*crest*(.35+depth);
+    const yy=y-near*h*.41+R*(.018+o*.075+beat*.055)*crest*(.35+depth);
     const size=.6+near*.86;g.fillRect(xx,yy,size,size);
    }
   }
   if(fade>.002){
+   // A narrow rim and sparse radial flares keep the silhouette readable.
+   const rx=radius*1.02,ry=rx*o;
+   for(let j=0;j<90;j++){
+    const angle=pi*(j+.5)/90,dx=cos(angle)*rx,dy=-sin(angle)*ry;
+    const shimmer=.5+.5*sin(j*91.73+phase*2);
+    const reach=1+o*(.04+.26*shimmer**4+.15*beat);
+    g.strokeStyle=light;g.lineWidth=.65;g.globalAlpha=o*o*(.065+.23*shimmer**3);
+    g.beginPath();g.moveTo(cx+dx,cy+dy);g.lineTo(cx+dx*reach,cy+dy*reach);g.stroke();
+   }
+   g.beginPath();g.ellipse(cx,cy,rx,ry,0,pi,T);
+   g.lineWidth=1.1;g.globalAlpha=o*(.52+.25*beat);g.strokeStyle=light;g.stroke();
    const strands=[32,26,16,30,31,20][family],steps=family===2?10:84;
-   const spread=o*o*Math.max(0,w*.42-radius);
+   const spread=(1-o)**3*Math.max(0,w*.39-radius);
    const twirl=[.12,.5,.08,.04,.32,.6][family];
    for(let j=0;j<strands;j++){
     const a0=j*pi/strands+yaw;
@@ -110,7 +121,7 @@ export class Sunset{
    }
   }
   for(const r of this.ripples.slice(-12)){
-   const power=r.power*Math.exp(-r.age*1.6)*motion;
+   const power=o*r.power*Math.exp(-r.age*1.6)*motion;
    if(power<.02)continue;
    const xx=w*(.08+.84*r.x);
    if(r.reply){
@@ -127,14 +138,27 @@ export class Sunset{
    }
   }
   g.restore();
-  const lines=[5,4,6,3,5,7][family],speed=[.5,1.1,.65,.25,1.4,.4][family],amp=Math.min(h*.18,36+e*50)*(.12+e*.88)*o;
+  const lines=[5,4,6,3,5,7][family],speed=[.5,1.1,.65,.25,1.4,.4][family],amp=Math.min(h*.18,36+e*50)*(.10+beat*.9)*(.28+.72*o);
   function shape(k:number,u:number,j:number){const ph=q*speed+j*.45;switch(k){case 0:return Math.sin(u*11+ph)*.6+Math.sin(u*23-ph*.5)*.22;case 1:return Math.sin(u*24-ph*1.6)*.65+Math.sin(u*9+ph)*.35;case 2:return Math.sin(u*18+ph)*Math.cos(u*8-ph*.4);case 3:return Math.sin(u*7+ph)*.5+Math.sin(u*39-ph)*.12;case 4:return Math.sin(u*19+ph)*(.5+.5*Math.sin(u*8+ph));default:return Math.sin(u*9+ph)*.55+Math.sin(u*29-ph*.7)*.32;}}
   const fronts=new Float32Array(161);
   if(!this.reduced)for(const r of this.ripples){const f=r.age*.18,weight=r.power*.18*Math.exp(-r.age*.8);for(let i=0;i<=160;i++){const d=Math.abs(i/160-r.x)-f;fronts[i]+=sin(d*47)*Math.exp(-Math.abs(d)*18)*weight;}}
   for(let j=0;j<lines;j++){g.beginPath();for(let i=0;i<=160;i++){const u=i/160,x=u*w,env=Math.pow(Math.sin(Math.PI*u),.65);let wave=shape(family,u,j)*(1-blend)+shape(other,u,j)*blend;wave+=fronts[i];
-   const yy=y+(j-(lines-1)/2)*(2+o*3)+wave*amp*env*(1-j/lines*.6);i?g.lineTo(x,yy):g.moveTo(x,yy);}
-   g.strokeStyle=color;g.globalAlpha=(.15+o*.85)*(j===Math.floor(lines/2)?.92:.18+e*.22);g.lineWidth=j===Math.floor(lines/2)?1.6:.65;g.shadowColor=color;g.shadowBlur=8*e*o;g.stroke();}
-  g.globalAlpha=1;g.shadowBlur=0;const haze=g.createLinearGradient(0,y,0,y+h*.28);haze.addColorStop(0,color+'15');haze.addColorStop(1,color+'00');g.fillStyle=haze;g.globalAlpha=o;g.fillRect(0,y,w,h*.28);g.globalAlpha=1;
+   const yy=y-env*(j*1.4*o+Math.abs(wave)*amp*(1-j/lines*.6));i?g.lineTo(x,yy):g.moveTo(x,yy);}
+   g.strokeStyle=color;g.globalAlpha=(.15+o*.85)*(j===Math.floor(lines/2)?.56:.13+e*.18);g.lineWidth=j===Math.floor(lines/2)?1.6:.65;g.shadowColor=color;g.shadowBlur=8*e*o;g.stroke();}
+  // Reflect the rendered upper hemisphere in physical pixels, including note trails.
+  g.globalAlpha=1;g.shadowBlur=0;
+  const surface=g.canvas;
+  if(surface?.height>1){
+   const half=Math.floor(surface.height/2);
+   g.save();g.setTransform(1,0,0,-1,0,surface.height);
+   g.drawImage(surface,0,0,surface.width,half,0,0,surface.width,half);
+   g.restore();
+  }
+  const axis=g.createLinearGradient(0,y,w,y);
+  axis.addColorStop(0,color+'00');axis.addColorStop(.24,color+'aa');
+  axis.addColorStop(.5,light);axis.addColorStop(.76,color+'aa');axis.addColorStop(1,color+'00');
+  g.save();g.strokeStyle=axis;g.lineWidth=1;g.shadowColor=color;g.shadowBlur=4+o*8;
+  g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.restore();
  }
  snapshot(name:string){this.canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='pianOrizon-'+name.replace(/[^\p{L}\p{N}-]/gu,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);});}
  dispose(){this.canvas.remove();}
