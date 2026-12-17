@@ -48,3 +48,23 @@ body{background:radial-gradient(ellipse at 50% 8%,#191b24 0%,#0b0c10 50%);backgr
 .pedal-hint{text-align:center;line-height:1.5}
 @media(max-width:420px){.usb-session{padding:12px;gap:10px}.usb-top{gap:8px}.usb-top .primary{padding:9px 14px}.usb-top h2{font-size:21px}.usb-top p{font-size:11px}.usb-ports{grid-template-columns:1fr}}
 .atelier-app .work-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+.atelier-app .pedal-options{padding:0;border:none;background:none;color:#c9c1b6;font-size:13px}
+.pedal-options summary{padding:12px 0;cursor:pointer}
+.pedal-options p{line-height:1.55;margin:0 0 12px}
+.atelier-app .tone .editor{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:16px;border-radius:14px;background:#ffffff03}
+.tone-grid,.compare,.tone-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+.atelier-app .tone .tone-dial{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 8px;color:#e5dfd6;font:13px/1.35 system-ui}
+.tone-dial output{font-variant-numeric:tabular-nums;color:var(--edition)}
+.atelier-app .tone-dial input{grid-column:1/-1;width:100%;margin:0;min-height:36px;accent-color:var(--edition)}
+.tone .compare{gap:4px;padding:4px;border-radius:28px;background:#0004}
+.atelier-app .compare button,.atelier-app .tone-actions button{background:transparent;border:none;border-radius:24px;color:#cfc7bc;font-size:13px;min-height:44px;padding:6px}
+.atelier-app .compare button[aria-pressed=true]{color:#121214;background:var(--edition)}
+.tone .fine{padding:0;background:none;border:0;border-block:var(--hairline);border-radius:0}
+.tone .fine summary{font:13px system-ui;padding:12px 0}
+.atelier-details[open] .fine:not([open]) summary::after{content:'+'}
+.tone .study-save input{width:100%;box-sizing:border-box}
+.tone .study-save button{padding:10px}
+.atelier-app .tone button:disabled{opacity:.5}
+.atelier-app .atelier-details>summary{min-height:42px}
+@media(max-width:600px){.tone-grid{grid-template-columns:1fr;gap:4px}.atelier-app .tone .editor{padding:12px}.atelier-app .mix-actions button{padding-inline:7px;font-size:12px}}

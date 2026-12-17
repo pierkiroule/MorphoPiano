@@ -32,6 +32,7 @@ export class NativeMorph{
  private pulseKey:object|null=null;
  private rain:{token:number;notes:number[];first:number|null;v:number}|null=null;
  private gesture(n:number,v:number,m:Morph,a:Routed[]){
+  const A=m.shapeA??1,B=m.shapeB??1;
   const at=performance.now(),key={at,v};this.keys.set(n,key);this.gap=at-this.lastAttack;this.lastAttack=at;this.density=this.density*Math.exp(-this.gap/420)+1;
   const token=++this.phrase;
   if(at-this.groupStart>45){this.groupStart=at;this.chord=new Set(this.held);this.top=n;this.accent=v;}else if(n>=this.top)this.accent=v;
@@ -39,11 +40,12 @@ export class NativeMorph{
   if(m.id==='archipel'){
    // A changing chord cancels the previous traversal. Only held keys supply pitches.
    const walk=(step:number)=>{
+    const A=this.profile?.shapeA??1,B=this.profile?.shapeB??1;
     if(token!==this.phrase||this.keys.size<3)return;
     const chord=[...this.keys.keys()].sort((a,b)=>a-b).slice(-5);
     const span=2*(chord.length-1),i=step%span,k=chord[Math.min(i,span-i)];
-    const time=335-155*this.mix;
-    this.spark(k+(k<48||this.mix>.72&&k<=96?12:0),this.keys.get(k)!.v*(step%span===0?.53:.36),time*.78);
+    const time=(335-155*this.mix)*A;
+    this.spark(k+(k<48||this.mix>.72&&k<=96?12:0),this.keys.get(k)!.v*(step%span===0?.53:.36),time*.78*B);
     this.later(time,()=>walk(step+1));
    };
    if(this.keys.size>=3)this.later(310,()=>walk(0));
@@ -58,11 +60,11 @@ export class NativeMorph{
    this.memory=this.memory.slice(-5);
    if(this.memory.length>=3){
     const motif=this.memory.slice();
-    this.later(720,()=>{
+    this.later(720*A,()=>{
      if(token!==this.phrase||this.keys.size)return;
      let t=0;
      motif.forEach((note,i)=>{
-      if(i)t+=Math.min(600,(note.at-motif[i-1].at)*1.25);
+      if(i)t+=Math.min(600,(note.at-motif[i-1].at)*1.25*B);
       this.later(t,()=>{if(token===this.phrase)this.spark(note.n<=96?note.n+12:note.n,note.v*(.47-.045*i),230);});
      });
     });
@@ -71,43 +73,45 @@ export class NativeMorph{
   if(m.id==='pulsar'&&n<=52){
    this.pulseKey=key;
    const beat=(i:number)=>{
+    const A=this.profile?.shapeA??1,B=this.profile?.shapeB??1;
     if(this.pulseKey!==key||this.keys.get(n)!==key)return;
     const pattern=[0,12,12],velocity=[.53,.24,.34];
-    this.spark(n+pattern[i],v*velocity[i],132);
-    this.later(280,()=>beat((i+1)%3));
+    this.spark(n+pattern[i],v*velocity[i],132*B);
+    this.later(280*A,()=>beat((i+1)%3));
    };
    this.later(420,()=>beat(0));
   }
-  if(m.id==='aurore'&&n>=48&&n<=88&&this.keys.size===2&&this.gap>65&&this.gap<780){
+  if(m.id==='aurore'&&n>=48&&n<=88&&this.keys.size===2&&this.gap>65&&this.gap<780*A){
    const prev=[...this.keys.keys()].find(k=>k!==n)!;
-   if(Math.abs(prev-n)<=7){
+   if(Math.abs(prev-n)<=Math.round(7*B)){
     const r={channel:7,n:n+12};this.start(r,v*.62);a.push(r);
    }
   }
   if(m.id==='balancier'&&this.keys.size===2){
    const pair=[...this.keys.keys()].sort((a,b)=>a-b);
    const tremolo=(i:number)=>{
-    if(token!==this.phrase||this.keys.size!==2||i>=10)return;
+    const A=this.profile?.shapeA??1,B=this.profile?.shapeB??1;
+    if(token!==this.phrase||this.keys.size!==2||i>=Math.round(10*B))return;
     const k=pair[i%2];this.spark(k,this.keys.get(k)!.v*(.47-.032*i),75);
-    this.later(92+2*i*i,()=>tremolo(i+1));
+    this.later((92+2*i*i)*A,()=>tremolo(i+1));
    };
    this.later(255,()=>tremolo(0));
   }
-  if(m.id==='felt'&&n>=48&&n<=84&&v<78){const r={channel:7,n};this.start(r,v*.94*Math.min(1,(78-v)/32));a.push(r);}
+  if(m.id==='felt'&&n>=48&&n<=84&&v<78*A){const r={channel:7,n};this.start(r,v*.94*Math.min(1,(78*A-v)/(32*B)));a.push(r);}
   if(m.id==='cinema'&&n>=48){
    const fifth=[...this.chord].some(k=>(k-n+120)%12===7)&&![...this.chord].some(k=>[6,8].includes((k-n+120)%12));
    const space=Math.min(1,4/this.density);
-   this.later(360,()=>{if(token===this.phrase)this.spark(n+(this.mix>.45?(fifth?7:12):0),v*.46*space,280);});
-   this.later(820,()=>{if(token===this.phrase&&this.mix>.75)this.spark(n+12,v*.28*space,240);});
+   this.later(360*A,()=>{if(token===this.phrase)this.spark(n+(this.mix>.45?(fifth?7:12):0),v*.46*space,280);});
+   this.later(820*A,()=>{if(token===this.phrase&&this.mix>.75)this.spark(n+12,v*.28*space*B,240);});
   }
-  if(m.id==='dream')this.later(75,()=>{if(token===this.phrase){const k=this.top,w=this.accent;if(w>=75)this.spark(k+(this.mix>.45&&k<=96?12:0),w*.52*Math.min(1,5/this.density),105);}});
+  if(m.id==='dream')this.later(75*A,()=>{if(token===this.phrase){const k=this.top,w=this.accent;if(w>=75*B)this.spark(k+(this.mix>.45&&k<=96?12:0),w*.52*Math.min(1,5/this.density),105);}});
   const bass=m.id==='noir'&&n<=55;
   if(bass&&this.solo&&n<this.owner)this.endSolo();
-  if(bass||m.id==='vintage')this.later(bass?500:1400-800*this.mix,()=>{
+  if(bass||m.id==='vintage')this.later((bass?500:1400-800*this.mix)*A,()=>{
    if(this.keys.get(n)!==key||this.solo||this.mix<.03||(bass&&[...this.held].some(k=>k<n)))return;
    const r={channel:7,n:bass&&n>=44&&this.mix>.78?n-12:n};this.solo=r;this.owner=n;
    this.envelope=0;this.cc(7,11,0);this.start(r,v*.78);
-   for(let j=1;j<=20;j++)this.later(j*35,()=>{if(this.solo===r){this.envelope=.5-.5*Math.cos(Math.PI*j/20);this.cc(7,11,100*blend(this.mix).morph*this.envelope);}});
+   for(let j=1;j<=20;j++)this.later(j*35*B,()=>{if(this.solo===r){this.envelope=.5-.5*Math.cos(Math.PI*j/20);this.cc(7,11,100*blend(this.mix).morph*this.envelope);}});
   });
  }
  private owner=-1;
@@ -124,16 +128,17 @@ export class NativeMorph{
  }
  off(n:number){const k=this.keys.get(n);this.keys.delete(n);
  if(k&&this.rain){
+  const A=this.profile?.shapeA??1,B=this.profile?.shapeB??1;
   const rain=this.rain,now=performance.now();rain.first??=now;
   if(!this.keys.size){
    this.rain=null;
-   if(now-rain.first<150)rain.notes.forEach((pitch,i)=>this.later(65+i*(155-65*this.mix),()=>{
-    if(this.phrase===rain.token)this.spark(pitch<=96?pitch+12:pitch,rain.v*(.55-.07*i),150);
+   if(now-rain.first<150)rain.notes.forEach((pitch,i)=>this.later(65+i*(155-65*this.mix)*A,()=>{
+    if(this.phrase===rain.token)this.spark(pitch<=96?pitch+12:pitch,rain.v*(.55-.07*i),150*B);
    }));
   }
  }
  if(this.solo&&this.owner===n)this.endSolo();
- if(k&&this.profile?.id==='ether'&&performance.now()-k.at<170&&this.gap>100)this.spark(n+(this.mix>.6&&n>=48&&n<=80?12:0),k.v*.45,85);
+ if(k&&this.profile?.id==='ether'&&performance.now()-k.at<170*(this.profile.shapeA??1)&&this.gap>100)this.spark(n+(this.mix>.6&&n>=48&&n<=80?12:0),k.v*.45,85*(this.profile.shapeB??1));
  this.held.delete(n);if(this.sustained)this.deferred.add(n);else this.release(n);}
  sustain(on:boolean){this.sustained=on;for(const ch of [2,3,4,6])this.cc(ch,64,on?127:0);if(!on){for(const n of this.deferred)if(!this.held.has(n))this.release(n);this.deferred.clear();}}
  private release(n:number){const a=this.active.get(n);this.active.delete(n);this.deferred.delete(n);if(a)for(const r of a)this.end(r);}
