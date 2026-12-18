@@ -10,30 +10,68 @@ function Orb({warm=false}){
   </g>
  </svg>
 }
-export function Cosmos({ready,name,scan,status,choose,close,first}:{ready:boolean;name:string;scan:()=>void;status:string;choose:(n:number)=>void;close:()=>void;first:boolean}){
+import {ALL} from './morph';
+import {access,saveAccount,type Account} from './account';
+import './home.css';
+type Page='home'|'account'|'usb';
+type Props={ready:boolean;name:string;scan:()=>void;status:string;choose:(n:number)=>void;close:()=>void;current:string;world:number;account:Account;update:(a:Account)=>void;resume:boolean;recording:boolean};
+export function Cosmos({ready,name,scan,status,choose,close,current,world,account,update,resume,recording}:Props){
  const ref=useRef<HTMLDialogElement>(null);
- const [step,go]=useState(first?0:2),[audio,set]=useState('Entrée audio à vérifier');
+ const [page,go]=useState<Page>('home'),[audio,set]=useState('Entrée audio à vérifier'),[saved,report]=useState('');
+ const premium=access(account.plan).homeFavorite;
+ const favorite=ALL.findIndex(m=>m.id===account.favorite);
+ function change(patch:Partial<Account>){
+  const next={...account,...patch};
+  update(next);
+  report(saveAccount(next)?'Préférences enregistrées sur cet appareil.':'Stockage indisponible. Choix valable pour cette session.');
+ }
  async function check(ask=false){
   try{const inputs=await discoverInputs(ask);set(choosePianoAudio(inputs)?.label||'Entrée USB à confirmer dans le Studio')}catch{set('Accès audio indisponible · MIDI possible')}
  }
  useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[]);
- useEffect(()=>{if(step===1)void check()},[step]);
- return <dialog ref={ref} className="cosmos" onCancel={close}>
- <section>
- {step!==2&&<Orb warm/>}
- <h2>pian<em>O</em>rizon<sup>•°</sup></h2>
- {step===0?<><p>Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</p>
- <small>Branchez. Choisissez votre univers. Jouez.</small>
- <button className="primary" onClick={()=>{go(1);if(!ready)scan()}}>Détecter mon piano</button></>:step===1?<><p role="status">{ready?'MIDI connecté · '+name:status||'Recherche du piano…'}</p>
- <small>Piano USB-MIDI, câble de données et navigateur Web MIDI requis. Pour l’export audio, le piano doit transmettre son son par USB.</small>
- {!ready&&<button onClick={scan}>Relancer la détection MIDI</button>}
- <small>{audio}</small><button onClick={()=>void check(true)}>Vérifier l’audio USB</button>
- <button className="primary" onClick={()=>go(2)}>Choisir mon univers</button></>:<>
- <p>Choisissez votre cosmOrizon</p>
- <div className="cosmos-pair">{['PRISME','PATINE'].map((title,i)=><button key={title} onClick={()=>choose(i*12)}>
+ useEffect(()=>{
+  const d=ref.current!;d.scrollTop=0;d.querySelector<HTMLElement>('h2')?.focus({preventScroll:true});
+  if(page==='usb')void check()
+ },[page]);
+ return <dialog ref={ref} className="cosmos foyer" aria-labelledby="home-name" onCancel={e=>{e.preventDefault();if(page==='home')close();else go('home')}}>
+ <div className="home-wrap">
+ <header>
+ {page==='home'?<button className="usb-chip" onClick={()=>{go('usb');if(!ready)scan()}}><i className={ready?'online':''}/>{ready?'MIDI connecté':'Connecter le piano'}</button>:<button onClick={()=>go('home')}>‹ Accueil</button>}
+ {page!=='account'?<button onClick={()=>go('account')}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>Mon compte</button>:<button onClick={close}>Mon piano ›</button>}
+ </header>
+ {page==='home'?<>
+ <div className="entry-brand"><Orb warm={!!world}/><h2 id="home-name" tabIndex={-1}>pian<em>O</em>rizon<sup>•°</sup></h2>
+ <p>Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</p></div>
+ <button className="resume-sound" onClick={close}><span>{recording?'Revenir à la prise':resume?'Reprendre':'Jouer'} · <b>{current}</b></span><span>→</span></button>
+ {premium&&favorite>=0&&<button className="quick-sound" onClick={()=>choose(favorite)}>☆　{ALL[favorite].name} · {favorite>=12?'Patine':'Prisme'}</button>}
+ <h3>Choisissez votre cosmOrizon</h3>
+ <div className="cosmos-pair">{['PRISME','PATINE'].map((title,i)=><button key={title} aria-pressed={i*12===world} onClick={()=>i*12===world?close():choose(i*12)}>
  <Orb warm={!!i}/><b>{title}•°</b><small>{i?'Trois pianos à queue, du feutre aux fractures numériques.':'Pianos, cordes et orgues en dialogue.'}</small><span>12 O•°</span></button>)}</div>
- <small>Réso•° ajuste chaque instrument au fil de votre jeu.</small>
- <button onClick={()=>go(1)}>Connexion et prérequis</button></>}
- <button onClick={close}>{first?'Passer':'Retour au piano'}</button>
- </section></dialog>
+ <button className="equipment" onClick={()=>go('usb')}>Piano USB-MIDI requis · Audio USB pour l’export　›</button>
+ </>:page==='account'?<>
+ <h2 tabIndex={-1} id="home-name">Mon compte<sup>•°</sup></h2>
+ <small className="demo-tag">Simulation locale · Aucun paiement</small>
+ <div className="plan-options" role="group" aria-label="Formule simulée">
+ {(['free','premium'] as const).map(plan=><button key={plan} aria-pressed={account.plan===plan} onClick={()=>change({plan})}>
+ <b>{plan==='free'?'Freemium':'Premium'}</b>
+ <small>{plan==='free'?'Les 24 O•°, le Labo et les exports.':'Tous les outils et un raccourci vers votre O•° favori.'}</small>
+ <span>{plan===account.plan?'✓ Formule active':plan==='free'?'Revenir à Freemium':'Simuler Premium'}</span>
+ </button>)}</div>
+ <div className="home-prefs">
+ {premium&&<label>O•° épinglé à l’accueil
+ <select value={favorite<0?'':account.favorite} onChange={e=>change({favorite:e.target.value})}><option value="">Aucun</option>
+ {['PRISME','PATINE'].map((x,i)=><optgroup key={x} label={x}>{ALL.slice(i*12,i*12+12).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label>}
+ <label><input type="checkbox" checked={account.direct} onChange={e=>change({direct:e.target.checked})}/> Ouvrir directement mon piano au démarrage</label>
+ <small>Le logo pianOrizon ramène à l’accueil. Changer de formule conserve vos prises et vos réglages dans ce navigateur.</small>
+ </div>
+ <small role="status">{saved}</small>
+ <button className="resume-sound" onClick={()=>go('home')}>Retour à l’accueil　→</button>
+ </>:<>
+ <h2 tabIndex={-1} id="home-name">Connexion<sup>•°</sup></h2>
+ <p role="status">{ready?'MIDI connecté · '+name:status||'Branchez votre piano.'}</p>
+ <small>Utilisez un câble USB de données et un navigateur compatible Web MIDI. Le profil de référence est le Yamaha CLP-825. Pour l’export audio, le piano doit transmettre son son par USB.</small>
+ {!ready&&<button onClick={scan}>Détecter le piano MIDI</button>}
+ <small>{audio}</small><button onClick={()=>void check(true)}>Vérifier l’audio USB</button>
+ <button className="resume-sound" onClick={close}>Mon piano　→</button></>}
+ </div></dialog>
 }

@@ -1,3 +1,4 @@
+import {readAccount} from './account';
 import {Crown,Recorder,Trace} from './Console';
 import {Cosmos} from './Cosmos';
 import {grains} from './grain';
@@ -37,8 +38,8 @@ function load(){let raw:Record<string,unknown>={};try{raw=JSON.parse(localStorag
 const initialPreset=readPreset(location.hash);
 function loadStudies():Study[]{try{const a=JSON.parse(localStorage.getItem('morphopiano-studies-v1')||'[]');return Array.isArray(a)?a.map(normalizeStudy).filter((x):x is Study=>x!==null).slice(0,40):[];}catch{return [];}}
 function loadWork():Work{try{return cleanWork(JSON.parse(localStorage.getItem('morphopiano-work-v1')||'null'))??emptyWork();}catch{return emptyWork();}}
-type View='play'|'lab'|'edition'|'library'|'usb'|'layout'|'sky'|'pedal'|'house';
-const titles={house:'pianOrizon•°',play:'Mon Piano•°',lab:'Mon Labo•°',library:'Mes O•°',edition:'Mon Studio•°',usb:'Matériel et connexion',layout:'Personnaliser',sky:'Atmosphère',pedal:'Pédale centrale'};
+type View='play'|'lab'|'edition'|'library'|'usb'|'layout'|'sky'|'pedal';
+const titles={play:'Mon Piano•°',lab:'Mon Labo•°',library:'Mes O•°',edition:'Mon Studio•°',usb:'Matériel et connexion',layout:'Personnaliser',sky:'Atmosphère',pedal:'Pédale centrale'};
 function readLocal(key:string){try{return JSON.parse(localStorage.getItem('po-'+key)??'null')}catch{return null}}
 const last=readLocal('instrument');
 function App(){
@@ -64,7 +65,8 @@ function App(){
  const [reference,setReference]=useState<Morph|null>(null);
  const [undoTone,setUndoTone]=useState<Morph|null>(null);
  const world=index>=12?12:0;
- const [intro,setIntro]=useState(!initialPreset&&!readLocal('welcomed'));
+ const [account,setAccount]=useState(readAccount);
+ const [intro,setIntro]=useState(!initialPreset&&!account.direct);
  const [first,firstVisit]=useState(!readLocal('welcomed'));
  function closeIntro(){setIntro(false);firstVisit(false);try{localStorage.setItem('po-welcomed','true')}catch{}}
  const [mode,modeSet]=useState(()=>[0,1,2].includes(readLocal('mode'))?readLocal('mode'):1);
@@ -312,8 +314,8 @@ function App(){
  studio:<button onClick={()=>navigate('edition')}>Mes prises · {work.clips.length}</button>,
  pins:pinned.length?<div className="pins">{pinned.map(x=><button key={x.id} onClick={x.run}>{x.name}</button>)}</div>:null
  };
- return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos first={first} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{if(world!==start)chooseBase(start);closeIntro()}} close={closeIntro}/>}
- <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>setIntro(true)} aria-label="pianOrizon, choisir un univers"><span>pian<em>O</em>rizon<sup>•°</sup></span></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{ready?'MIDI connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
+ return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos account={account} update={setAccount} resume={!first} current={displayName} world={world} recording={recording} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{chooseBase(start);closeIntro()}} close={closeIntro}/>}
+ <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>setIntro(true)} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{ready?'MIDI connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
  <p className="motto">Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</p></header>
  {!ready&&!immersive&&<button className="requirements" onClick={()=>navigate('usb')}>
  <span><strong>Matériel requis</strong> · Piano avec MIDI USB et interface audio USB intégrée</span><span>Vérifier ›</span></button>}
@@ -341,7 +343,7 @@ function App(){
  </div>
  {pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
  </div>
- <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing||intro} mode={mode} compare={compare}/>
+ <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing} mode={mode} compare={compare}/>
  {expanded&&<><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p>
  <section className="deck">
  {layout.order.map(k=>k!=='record'&&layout.show.includes(k)&&widgets[k]&&<div key={k} className={'tile '+(layout.wide.includes(k)?'wide':'')}>{widgets[k]}</div>)}
@@ -352,17 +354,9 @@ function App(){
  </>}
  {workMessage&&!recording&&<p className="console-status" role="status">{workMessage}</p>}
  <dialog ref={dialog} className="sheet" aria-label={titles[view]} onCancel={e=>{e.preventDefault();navigate('play')}} onClick={e=>{if(e.target===e.currentTarget&&!busy){const b=e.currentTarget.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)navigate('play')}}}>
- <div className="sheet-title"><h2>{titles[view]}</h2><button aria-label="Fermer" disabled={busy} onClick={()=>navigate('play')}>×</button></div>
+ <div className="sheet-title"><button disabled={busy} className="go-home" aria-label="Accueil" onClick={()=>{if(!readingSound){navigate('play');setIntro(true)}}}>⌂</button><h2>{titles[view]}</h2><button aria-label="Fermer" disabled={busy} onClick={()=>navigate('play')}>×</button></div>
  <div className="sheet-body">
  {view==='edition'&&!busy&&<div className="pins"><button onClick={()=>{if(!ready){navigate('usb');return;}navigate('play');record()}}>{ready?'● Nouvelle impro':'Connecter le piano'}</button></div>}
- {view==='house'&&<section className="house">
- <img src="./icon.svg" width="84" height="84" alt=""/>
- <p>Maison de lutherie numérique</p>
- <h3>Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</h3>
- <p>Vous avez choisi votre piano pour son toucher, sa sonorité, sa présence. Vous pensiez le connaître.</p>
- <p>Au fil de vos improvisations, découvrez deux univers de douze Orizons et façonnez le vôtre à partir des sons de votre instrument.</p>
- <button onClick={()=>navigate('usb')}>Vérifier mon matériel</button>
- </section>}
  {view==='usb'&&<>
  <section className="compat">
  <p className="eyebrow">AVANT DE JOUER</p>
