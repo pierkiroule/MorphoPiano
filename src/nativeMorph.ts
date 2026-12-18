@@ -49,7 +49,12 @@ class Bank{
  constructor(midi:Pick<PianoMidi,'send'>,response?:(n:number,v:number)=>void,ear=new Listening()){this.ear=ear;this.midi=midi;this.response=response;}
  private send(d:number[]){return this.midi.send(d);}
  captureFactor=1;
- private cc(ch:number,cc:number,v:number){if(cc===7)v=captureVolume(v,this.captureFactor);const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
+ reliefFactor=1;
+ trimRelief(factor:number){
+  this.reliefFactor=factor;
+  if(this.profile)this.configure(this.profile,this.mix);
+ }
+ private cc(ch:number,cc:number,v:number){if(cc===7)v=captureVolume(v,this.captureFactor*this.reliefFactor);const value=byte(v),key=ch+':'+cc;if(this.values.get(key)===value)return;if(this.send([176+ch-1,cc,value]))this.values.set(key,value);}
  private voice(ch:number,id:string){const v=YAMAHA_VOICES.find(x=>x.id===id);if(!v)return;this.send([176+ch-1,0,v.msb]);this.send([176+ch-1,32,v.lsb]);this.send([192+ch-1,v.program]);}
  private responseLevel(){
   const p=this.profile?.presence??.7;
@@ -339,6 +344,7 @@ class Bank{
 export class NativeMorph{
  private ear=new Listening();
  private banks:[Bank,Bank];
+ setReliefLevel(v:number){for(const b of this.banks)b.trimRelief(v);}
  setCaptureLevel(v:number){for(const b of this.banks)b.captureFactor=v;}
  private index=0;
  private pedal=false;

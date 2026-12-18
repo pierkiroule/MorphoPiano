@@ -1,3 +1,4 @@
+import type {NativeMorph} from './nativeMorph';
 import React,{useEffect,useRef,useState} from 'react';
 import {discoverInputs} from './edition';
 import {openPianoInput} from './usbCapture';
@@ -5,10 +6,10 @@ import {choosePianoAudio,reliefInputs} from './usbPiano';
 import {SoundCheck,roomImpulse,reliefSettings} from './reliefEngine';
 import './relief.css';
 
-type Session={inputId?:string;abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
+type Session={restore?:()=>void;inputId?:string;abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
  short?:GainNode;long?:GainNode;out?:GainNode;timer?:number;ready?:boolean};
 const help='Sur le CLP‑825, maintiens DEMO/SONG et PIANO/VOICE, puis appuie sur Do6 pour couper le retour audio. Recommence à faible volume et garde le silence après la note.';
-export function Relief({index,mix}:{index:number;mix:number}){
+export function Relief({index,mix,engine}:{index:number;mix:number;engine:NativeMorph|null}){
  const ref=useRef<Session|null>(null);
  const [phase,set]=useState('off'),[msg,say]=useState('');
  const [choices,options]=useState<MediaDeviceInfo[]>([]);
@@ -17,7 +18,7 @@ export function Relief({index,mix}:{index:number;mix:number}){
   const s=ref.current;ref.current=null;
   if(s){
    s.abort.abort();clearTimeout(s.timer);
-   s.out?.disconnect();s.node?.port.postMessage('stop');s.node?.disconnect();
+   s.out?.disconnect();s.restore?.();s.node?.port.postMessage('stop');s.node?.disconnect();
    s.stream?.getTracks().forEach(t=>t.stop());void s.ctx.close().catch(()=>{});
   }
   set('off');say(reason);
@@ -81,7 +82,7 @@ export function Relief({index,mix}:{index:number;mix:number}){
    const route=ctx as AudioContext&{setSinkId?:(id:string)=>Promise<void>};
    if(output&&route.setSinkId)await route.setSinkId(output.deviceId);
    signal.throwIfAborted();
-   await ctx.audioWorklet.addModule(new URL('relief.worklet.js',document.baseURI).href);
+   await ctx.audioWorklet.addModule(new URL('relief.worklet.js?v=2',document.baseURI).href);
    signal.throwIfAborted();
    navigator.mediaDevices.addEventListener('devicechange',changed,{signal});
    ctx.addEventListener('sinkchange',changed,{signal});
@@ -114,16 +115,29 @@ export function Relief({index,mix}:{index:number;mix:number}){
     hp.connect(tap).connect(tone).connect(side).connect(gain).connect(sum);
    }
    const check=new SoundCheck();
-   let peak=0;
+   let peak=0,level=1,hotFrames=0,cooldown=0;
    node.port.onmessage=({data})=>{
     if(signal.aborted)return;
-    if(data==='clip')return fail('Son trop fort. Réduis le niveau du piano et réessaie.');
+    if(data==='clip')return fail('Relief coupé par sécurité. Vérifie que le retour audio est désactivé avant de reprendre.');
+    if(data==='hot'){
+     if(check.phase==='probe')return fail(help);
+     hotFrames++;
+     if(!cooldown&&engine&&level>.36){
+      level=Math.max(.36,level*.72);
+      engine.setReliefLevel(level);
+      s.restore=()=>engine.setReliefLevel(1);
+      cooldown=6;
+     }
+     if(hotFrames>=5)return fail('Le signal reste saturé. Relâche la pédale et réessaie avec une seule note douce.');
+    }else hotFrames=0;
+    cooldown=Math.max(0,cooldown-1);
+    const amplitude=data==='hot'?1:data;
     if(s.ready){
-     peak=Math.max(data,peak*.81);
-     duck.gain.setTargetAtTime(1/(1+6*peak),ctx.currentTime,data>.04?.016:.24);
+     peak=Math.max(amplitude,peak*.81);
+     duck.gain.setTargetAtTime(1/(1+6*peak),ctx.currentTime,amplitude>.04?.016:.24);
      return;
     }
-    const result=check.observe(data);
+    const result=check.observe(amplitude);
     if(result==='quiet')say('Relâche les touches et la pédale. Écoute le piano.');
     if(result==='tone'){
      const osc=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;

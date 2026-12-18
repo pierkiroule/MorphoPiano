@@ -19,7 +19,7 @@ test('probe requires uninterrupted quiet, clipping fails closed',()=>{
  for(let i=0;i<10;i++)check.observe(0);
  for(let i=0;i<31;i++)assert.equal(check.observe(0),'probe');
  assert.equal(check.observe(0),'clear');
- assert.equal(check.observe(1),'clip');
+ assert.equal(check.observe(NaN),'clip');
 });
 test('all voices have a bounded wet send and the dry endpoint silences it',()=>{
  const profiles=ALL.map((_,i)=>reliefSettings(i,1));
@@ -48,7 +48,9 @@ test('processor never passes dry input, produces stereo tails and stops on overl
  assert.deepEqual(render(.4).peaks,[0,0]);
  const result=Array.from({length:200},()=>render(0));
  for(const channel of [0,1])assert.ok(result.some(r=>r.peaks[channel]>0));
- assert.equal(render(1).ok,false);
+ assert.equal(render(1).ok,true);
+ const full=new Float32Array(128).fill(1);
+ assert.equal(fx.process([[full]],[[full.slice(),full.slice()]]),false);
  assert.equal(messages.at(-1),'clip');
 });
 test('COSMOS caps the modal bank and audio grains, flushes on collection change',()=>{
@@ -69,4 +71,26 @@ test('COSMOS caps the modal bank and audio grains, flushes on collection change'
  }
  assert.ok(Math.abs(fx.modes[0].x)+Math.abs(fx.modes[0].y)>.005);
  send([...reliefSettings(1,1),1]);assert.equal(fx.modes.length+fx.grains.length,0);
+});
+import {NativeMorph} from '../src/nativeMorph.ts';
+test('Relief trims the piano before capture and restores the original channel levels',()=>{
+ const levels=new Map();
+ const engine=new NativeMorph({send:([status,cc,v])=>{
+  if((status&240)===176&&cc===7)levels.set(status,v);
+  return true;
+ }});
+ engine.configure(ALL[0],.8);
+ const original=new Map(levels);
+ assert.ok(original.size>=5);
+ engine.setReliefLevel(.72);
+ for(const [ch,value] of original)assert.ok(Math.abs(levels.get(ch)-value*.72)<1);
+ engine.setReliefLevel(1);
+ assert.deepEqual(levels,original);
+ engine.panic();
+});
+test('a peak can start the sound check but still blocks a returned probe',()=>{
+ const check=new SoundCheck();
+ assert.equal(check.observe(1),'quiet');
+ for(let i=0;i<10;i++)check.observe(0);
+ assert.equal(check.observe(1),'return');
 });

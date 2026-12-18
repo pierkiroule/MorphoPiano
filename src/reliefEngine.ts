@@ -28,7 +28,7 @@ export class SoundCheck {
  phase:'note'|'quiet'|'probe'|'confirmed'='note';
  quiet=0;frames=0;
  observe(peak:number){
-  if(!Number.isFinite(peak)||peak>=.995)return 'clip';
+  if(!Number.isFinite(peak))return 'clip';
   if(this.phase==='note'&&peak>.002)this.phase='quiet';
   if(this.phase==='quiet'){
    this.quiet=peak<.00015?this.quiet+1:0;

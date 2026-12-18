@@ -3,7 +3,7 @@ class Relief extends AudioWorkletProcessor {
  constructor(){
   super()
   this.rings=[new Float32Array(65536),new Float32Array(65536)]
-  this.pos=0;this.frames=0;this.peak=0;this.enabled=false;this.dead=false
+  this.hot=0;this.run=0;this.pos=0;this.frames=0;this.peak=0;this.enabled=false;this.dead=false
   this.phase=0;this.window=Math.round(sampleRate*.095)
   this.pitch=0;this.cloud=0;this.level=0
   this.target=[0,0,0,0];this.energy=0
@@ -46,12 +46,16 @@ class Relief extends AudioWorkletProcessor {
   const N=this.window
   for(let i=0;i<out[0].length;i++){
    const l=input[0][i],r=(input[1]||input[0])[i],p=Math.max(Math.abs(l),Math.abs(r))
-   if(!Number.isFinite(p)||p>=.995){
+   // One full-scale sample is not a sustained overload. Monitor the raw input.
+   this.run=p>=.995?this.run+1:0
+   if(this.run)this.hot++
+   if(!Number.isFinite(p)||p>2||(this.enabled&&(this.run>=sampleRate*.002||this.hot>=sampleRate*.004))){
     this.port.postMessage('clip');this.dead=true;return false
    }
    this.peak=Math.max(this.peak,p)
    if(++this.frames>=sampleRate/25){
-    this.port.postMessage(this.peak);this.frames=0;this.peak=0
+    this.port.postMessage(this.hot>=sampleRate*.0005?'hot':this.peak)
+    this.frames=0;this.peak=0;this.hot=0
    }
    if(!this.enabled)continue
    this.energy+=(p-this.energy)*(p>this.energy?.003:.00007)
