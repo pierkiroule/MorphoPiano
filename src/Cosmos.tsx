@@ -69,7 +69,7 @@ export function Cosmos({slot,connect,loading,explore,ready,name,scan,status,choo
  <div className="home-prefs">
  {premium&&<label>O•° épinglé à l’accueil
  <select value={favorite<0?'':account.favorite} onChange={e=>change({favorite:e.target.value})}><option value="">Aucun</option>
- {['PRISME','PATINE','RÉSONANCE'].map((x,i)=><optgroup key={x} label={x}>{ALL.slice(i*12,i*12+12).map(m=><option key={m.id} value={m.id}>{m.name}{variants.has(m.id)?' · variante':''}</option>)}</optgroup>)}</select></label>}
+ {['PRISME','PATINE','RÉSONANCE'].map((x,i)=><optgroup key={x} label={x}>{ALL.slice(i*12,i*12+12).map(m=><option key={m.id} value={m.id}>{m.name}{variants.has(m.id)?' · archive':''}</option>)}</optgroup>)}</select></label>}
  <label><input type="checkbox" checked={account.direct} onChange={e=>change({direct:e.target.checked})}/> Ouvrir directement mon piano au démarrage</label>
  <small>Le logo pianOrizon ramène à l’accueil. Changer de formule conserve vos prises et vos réglages dans ce navigateur.</small>
  </div>

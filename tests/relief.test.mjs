@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {SoundCheck,reliefSettings} from '../src/reliefEngine.ts';
-import {ALL} from '../src/morph.ts';
+import {ALL,stageOrder} from '../src/morph.ts';
 
 test('no signal never grants monitoring, returned pilot rejects connection',()=>{
  const check=new SoundCheck();
@@ -93,4 +93,25 @@ test('a peak can start the sound check but still blocks a returned probe',()=>{
  assert.equal(check.observe(1),'quiet');
  for(let i=0;i<10;i++)check.observe(0);
  assert.equal(check.observe(1),'return');
+});
+test('featured colours have distinct finite responses to the same chord',()=>{
+ let DSP;
+ const sampleRate=48000;
+ runInNewContext(readFileSync('public/relief.worklet.js','utf8'),{
+  AudioWorkletProcessor:class{port={postMessage(){}}},sampleRate,registerProcessor:(_,ctor)=>DSP=ctor
+ });
+ const input=Float32Array.from({length:sampleRate},(_,i)=>{
+  const t=i/sampleRate;
+  return .09*Math.exp(-5*t)*[261.63,329.63,392].reduce((s,f)=>s+Math.sin(2*Math.PI*f*t),0);
+ });
+ const signatures=new Set();
+ for(const id of [0,12,24].flatMap(stageOrder)){
+  const fx=new DSP({processorOptions:{timeline:[[0,[...reliefSettings(id,.6),id]]]}});
+  const out=[input.slice(),input.slice()];
+  assert.equal(fx.process([[input]],[out]),true);
+  const energy=out.map(ch=>ch.reduce((sum,x)=>sum+x*x,0));
+  assert.ok(energy.every(v=>Number.isFinite(v)&&v>1),ALL[id].name);
+  signatures.add(energy.map(v=>v.toFixed(2)).join());
+ }
+ assert.equal(signatures.size,15);
 });

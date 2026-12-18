@@ -7,7 +7,7 @@ import type {Event} from './score';
 export async function renderFX(raw:PCM,events:Event[],signal:AbortSignal){
  signal.throwIfAborted();
  const c=new OfflineAudioContext(2,raw.frames,raw.rate);
- await c.audioWorklet.addModule(new URL('relief.worklet.js?v=3',document.baseURI).href);
+ await c.audioWorklet.addModule(new URL('relief.worklet.js?v=4',document.baseURI).href);
  const timeline:[number,unknown][]=[],settings:number[][]=[];
  let index=-1,active=false;
  for(const e of events){

@@ -132,7 +132,8 @@ CATALOG.push(...RESONANCE);
 export const ALL=[...INSTRUMENTS,...PATINE,...RESONANCE];
 
 // Preserve storage and MIDI indices across editions. Only the stage order changes.
-export const variants=new Set(['pat1','pat2','pat4']);
+const featured=new Set([0,1,4,6,10, 12,15,17,21,22, 24,25,27,32,35]);
+export const variants=new Set(ALL.filter((_,i)=>!featured.has(i)).map(m=>m.id));
 export function stageOrder(world:number){
  return ALL.map((_,i)=>i).filter(i=>i>=world&&i<world+12&&!variants.has(ALL[i].id));
 }

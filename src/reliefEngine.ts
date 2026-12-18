@@ -6,11 +6,11 @@ const colours=[
  [.06,.56,.95,.58],[0,.05,.22,.38],[.32,.08,.85,.58],[.18,.43,.48,.42],
  [0,.04,.32,.6],[.05,0,.18,.38],[0,.11,.44,.54],[0,.35,.4,.51],
  [.04,.21,.3,.43],[.13,.53,1,.6],[.27,.05,.55,.49],[.08,.43,.85,.62],
- [0,.12,.19,.38],[0,.52,.24,.45],[.55,.09,.38,.38],[.14,.6,.77,.53]
+ [0,.12,.19,.38],[0,.12,.24,.67],[.29,.04,.38,.65],[.14,.6,.77,.53]
 , ...particles.map(p=>[...p[5]])];
 export function reliefSettings(index:number,mix:number){
  const [oct,grain,size,volume]=colours[index]??colours[0];
- return [oct,grain,size,volume*Math.min(1,Math.max(0,mix))];
+ return [oct,grain,size,volume*Math.sin(Math.PI*.5*Math.min(1,Math.max(0,mix)))];
 }
 export function roomImpulse(c:BaseAudioContext,seconds:number){
  const b=c.createBuffer(2,Math.round(c.sampleRate*seconds),c.sampleRate);

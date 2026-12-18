@@ -1,12 +1,15 @@
 import {roomImpulse} from './reliefEngine';
 export function fxGraph(ctx:BaseAudioContext,node:AudioNode){
-   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=165;
+   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=95;
    const sum=ctx.createGain(),duck=ctx.createGain();
    const out=ctx.createGain();out.gain.value=0;
    const limit=ctx.createWaveShaper();
    limit.curve=Float32Array.from({length:2049},(_,i)=>.48*Math.tanh((i-1024)/492));
    sum.connect(duck).connect(limit).connect(out).connect(ctx.destination);
    node.connect(hp);
+   // The worklet emits transformed audio only. Keep its articulation ahead of the diffuse tail.
+   const early=ctx.createGain();early.gain.value=1.65;
+   hp.connect(early).connect(sum);
    function room(seconds:number){
     const reverb=ctx.createConvolver(),level=ctx.createGain();
     reverb.buffer=roomImpulse(ctx,seconds);

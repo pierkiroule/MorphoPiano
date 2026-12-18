@@ -4,7 +4,8 @@ class Relief extends AudioWorkletProcessor {
   super()
   this.rings=[new Float32Array(65536),new Float32Array(65536)]
   this.hot=0;this.run=0;this.pos=0;this.frames=0;this.peak=0;this.enabled=false;this.dead=false
-  this.phase=0;this.window=Math.round(sampleRate*.095)
+  this.phase=0;this.window=Math.min(8000,2*Math.round(sampleRate*.0475))
+  this.warm=[0,0];this.drift=0;this.blend=1;this.previous=[0,0];this.last=[0,0]
   this.pitch=0;this.cloud=0;this.level=0
   this.target=[0,0,0,0];this.energy=0
   this.modes=[];this.grains=[]
@@ -15,7 +16,9 @@ class Relief extends AudioWorkletProcessor {
    if(data==='start')this.enabled=true
    else if(data==='stop')this.dead=true
    else if(Array.isArray(data)){
-    if(data[4]!==this.target[4]){this.modes=[];this.grains=[]}
+    if(data[4]!==this.target[4]){this.modes=[];this.grains=[]
+     this.previous[0]=this.last[0];this.previous[1]=this.last[1];this.blend=0
+    }
     this.target=data
    }else if(this.enabled&&this.target[4]>=24&&Number.isInteger(data.n)&&data.n>=21&&data.n<=108){
     const id=this.target[4]-24
@@ -88,6 +91,8 @@ class Relief extends AudioWorkletProcessor {
     gr+=this.rings[1][idx]*weight*g.pan
     if(++g.age>=g.len)this.grains.splice(k,1)
    }
+   this.drift=(this.drift+2*Math.PI*.48/sampleRate)%(2*Math.PI)
+   this.blend=Math.min(1,this.blend+120/sampleRate)
    for(let c=0;c<2;c++){
     const ring=this.rings[c],offset=c*307
     ring[j]=c?r:l
@@ -98,20 +103,46 @@ class Relief extends AudioWorkletProcessor {
      ring[(j-3*N-2*other-offset)&65535]*(1-fade)
     let room=ring[(j-1150-offset)&65535]
     const id=this.target[4],t=this.pos
-    // Patine: process only the parallel layer, leaving the attack untouched.
-    if(id===12||id===14)room=Math.tanh(2.4*(room+ring[(j-1151-offset)&65535])*.5)*.64
-    if(id===15||id===16){
-     const idx=(j-2800-offset- Math.round(44*Math.sin(t*2*Math.PI/65536)+6*Math.sin(t*38*Math.PI/65536)))&65535
-     room=Math.tanh(1.7*ring[idx])*.76
+    // Time offsets in grain windows. Every voice reads strictly behind the write head.
+    const tap=j-offset
+    this.warm[c]+=(room-this.warm[c])*(1-Math.exp(-5900/sampleRate))
+    if(id===0)room=1.55*this.warm[c]
+    if(id===1)room=ring[(tap-(c?5:3)*N)&65535]+.52*ring[(tap-7*N)&65535]
+    if(id===4)room=.68*ring[(tap-N)&65535]+.54*ring[(tap-2*N)&65535]+.48*dust
+    if(id===6)room=1.35*ring[(tap-(c?4:2)*N)&65535]+.7*ring[(tap-(c?7:5)*N)&65535]
+    if(id===10)room=.32*this.warm[c]+1.25*octave
+    if(id===12||id===27){
+     // Half speed, two Hann windows. Interpolate the odd half-samples.
+     const a=tap-N-(phase>>1),b=tap-N-(other>>1)
+     const low=fade*(ring[a&65535]+(phase&1?ring[(a-1)&65535]:ring[a&65535]))*.5+
+      (1-fade)*(ring[b&65535]+(other&1?ring[(b-1)&65535]:ring[b&65535]))*.5
+     room=id===12?Math.tanh(2.6*this.warm[c]+low)*.48:1.08*low
     }
-    if(id===17||id===23)room=dust*.7+ring[(j-26000-offset)&65535]*.42
+    if(id===14)room=Math.tanh(2.4*room)*.64
+    if(id===15||id===16){
+     const x=tap-.72*N-.012*N*Math.sin(this.drift+c*.9)-.001*N*Math.sin(this.drift*11)
+     const k=Math.floor(x)
+     room=Math.tanh(2*(ring[k&65535]+(x-k)*(ring[(k+1)&65535]-ring[k&65535])))*.84
+    }
+    if(id===17||id===23)room=dust*1.6+ring[(tap-6*N)&65535]*.72
     if(id===18)room*=.65+.35*Math.sin(t*2*Math.PI/65536+c*Math.PI)
     if(id===19)room*=.65+.35*Math.sin(t*2*Math.PI/65536)
     if(id===20)room=ring[(j-([8400,12600,8400,16800][j>>14])-offset)&65535]
-    if(id===21)room=ring[(j-(j%2048)+Math.floor((j%2048)/2)-9000-offset)&65535]
-    if(id===22)room=Math.round(ring[((j&~7)-1150-offset)&65535]*96)/96
-
-    out[c][i]=this.level*(room*(1-this.pitch-this.cloud)+octave*this.pitch+dust*this.cloud+.42*partial+.36*(c?gr:gl))/(1+5*this.energy)
+    if(id===21)room=.88*ring[(tap-2*N)&65535]+.65*ring[(tap-3*N)&65535]+.55*ring[(tap-3*N-N/2)&65535]
+    if(id===22){
+     const stepped=ring[((tap&~15)-N)&65535]
+     room=Math.round(stepped*64)/48
+    }
+    if(id===24)room=dust*(1.4+.6*Math.sin(this.drift*13+c*Math.PI))
+    if(id===25)room=octave*(1.65+Math.cos(this.drift*6+c*Math.PI))
+    if(id===32)room=.68*ring[(tap-4*N)&65535]+.48*ring[(tap-6*N)&65535]+.6*partial
+    if(id===35){
+     const sweep=.5+.5*Math.sin(this.drift*2+c*Math.PI)
+     room=2.4*(sweep*octave+(1-sweep)*dust)
+    }
+    const wet=this.level*(room*(1-this.pitch-this.cloud)+octave*this.pitch+dust*this.cloud+
+     .78*partial+.86*(c?gr:gl))/(1+2*this.energy)
+    out[c][i]=this.last[c]=this.previous[c]*(1-this.blend)+wet*this.blend
    }
    this.phase=(phase+1)%N;this.pos=(j+1)&65535
   }

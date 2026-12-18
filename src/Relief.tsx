@@ -86,7 +86,7 @@ export function Relief({enable,slot,requested,consume,live,index,mix,engine}:{en
    const route=ctx as AudioContext&{setSinkId?:(id:string)=>Promise<void>};
    if(output&&route.setSinkId)await route.setSinkId(output.deviceId);
    signal.throwIfAborted();
-   await ctx.audioWorklet.addModule(new URL('relief.worklet.js?v=3',document.baseURI).href);
+   await ctx.audioWorklet.addModule(new URL('relief.worklet.js?v=4',document.baseURI).href);
    signal.throwIfAborted();
    navigator.mediaDevices.addEventListener('devicechange',changed,{signal});
    ctx.addEventListener('sinkchange',changed,{signal});
@@ -121,7 +121,7 @@ export function Relief({enable,slot,requested,consume,live,index,mix,engine}:{en
     const amplitude=data==='hot'?1:data;
     if(s.ready){
      peak=Math.max(amplitude,peak*.81);
-     duck.gain.setTargetAtTime(1/(1+6*peak),ctx.currentTime,amplitude>.04?.016:.24);
+     duck.gain.setTargetAtTime(1/(1+3*peak),ctx.currentTime,amplitude>.04?.016:.24);
      return;
     }
     const result=check.observe(amplitude);
