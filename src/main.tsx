@@ -79,6 +79,7 @@ function App(){
  const variant=custom??profiles[MORPHS[index].id],comparing=reference===variant;
  const [air,setAir]=useState<number>(skies[last?.air]?Number(last.air):0),[airLevel,setAirLevel]=useState<number>(Number.isFinite(last?.airLevel)?last.airLevel:.48);
  const [sounds,setSounds]=useState<Sound[]>([]),[soundId,setSoundId]=useState<string>(last?.soundId??'');
+ const [chopping,setChopping]=useState(false);
  const [autoAir,setAutoAir]=useState(()=>readLocal('autoAir')===true);
  const [queued,setQueued]=useState('');
  const switchTimer=useRef(0),switchVersion=useRef(0);
@@ -103,7 +104,6 @@ function App(){
  const [readingSound,setReadingSound]=useState(false),[audioError,setAudioError]=useState('');
  const loop=useRef<LoopHandle>(null);
  const [session]=useState(()=>new Session());
- const [chopping,setChopping]=useState(false);
  const clipBuffer=bufferFor(soundId),padAudio=padContext();
  const filePicker=useRef<HTMLInputElement>(null);
  useEffect(()=>{listSounds().then(setSounds).catch(()=>setAudioError('Stockage local indisponible.'))},[]);
