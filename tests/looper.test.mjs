@@ -62,3 +62,10 @@ test('piano can establish the first loop and stop safely with fingers down',()=>
  assert.equal(s.hasDrums,false);assert.equal(s.selected,1);
  s.drums=true;s.arm(2);s.cancel();assert.equal(s.drums,false);
 });
+test('a late timer cannot lengthen a held piano overdub past the loop boundary',()=>{
+ const s=new LoopSet();
+ s.arm(0);s.hit(.1,0,100,buf);s.close(2);
+ s.arm(3);s.note(4.75,60,90);s.close(5.17);
+ assert.equal(s.tracks[1][0].duration,.25);
+ assert.equal(s.period,2);
+});

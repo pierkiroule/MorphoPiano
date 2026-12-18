@@ -1,6 +1,6 @@
 import {Playlist} from './Playlist';
 import {captureLoop} from './loopCapture';
-import {nextTurn} from './air';
+import {nextTurn,startFileLoop} from './air';
 import {Looper,Session,type LoopHandle} from './Looper';
 import {readAccount} from './account';
 import {Crown,Recorder,Trace} from './Console';
@@ -188,7 +188,11 @@ function App(){
  return()=>{cancelAnimationFrame(raf);ro.disconnect();d?.dispose();dance.current=null;};},[]);
  useEffect(()=>{try{localStorage.setItem('morphopiano-studies-v1',JSON.stringify(studies));}catch{}},[studies]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setImmersive(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
- useEffect(()=>{if(!busy&&ready&&!chopping&&view!=="loop")configureAir(profile);},[profile,busy,ready,awake,chopping,view]);
+ useEffect(()=>{if(busy||chopping||view==='loop')return;
+   if(ready)configureAir(profile);
+   else if(!document.hidden&&awake&&profile.air===4&&view==='play'&&!original){
+    configureAir(profile);startFileLoop();
+   }else if(!ready&&!profile.air)silence();},[profile,busy,ready,awake,chopping,view,original]);
  useEffect(()=>{if(transport.current)return;native.current?.configure(profile,mix);take.current?.configure(profile,mix,performance.now());},[profile,mix,ready]);
  useEffect(()=>{const hide=()=>{if(document.hidden){if(player.current)pauseDemo();else stop();}};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
  function handleMidi(d:Uint8Array){if(!native.current||transport.current)return;const e=decodePianoMessage(d);if(!e)return;
@@ -258,6 +262,8 @@ function App(){
    await unlock();
    if(viewRef.current!=='sky')return;
    if(held.current.size||sustainDown.current||pedalDown.current){setAudioError('Relâche le clavier et réessaie.');return}
+   if(demo){pauseDemo();dry(false)}
+   session.drums=!ready;
    silence();freezePedal();setOscillate(false);pedalGesture.current=null;setAwake(true);navigate('loop');
   }catch{setAudioError('Sortie audio indisponible.')}
  }
@@ -482,11 +488,11 @@ function App(){
   finally{transport.current=null;setBusy(false);native.current?.configure(state.current.profile,state.current.mix)}
  }} send={d=>midi.current?.send(d)} ref={loop} c={padAudio} s={session} ready={ready} transfer={async file=>{
   const ok=await selectSound('',file);
-  if(ok){setAirLevel(.72);setWorkMessage('Boucle prête · joue pour démarrer.');navigate('play')}
+  if(ok){setAirLevel(.72);setWorkMessage('');navigate('play')}
   return ok;
  }}/>}
  {view==='sky'&&!chopping&&<div className="sky">
- <div className="work-actions"><button className="primary" hidden={demo} disabled={busy||recording||readingSound} onClick={()=>void openLoop()}>◎ Looper•°</button>
+ <div className="work-actions"><button className="primary" disabled={busy||recording||readingSound||waiting} onClick={()=>void openLoop()}>◎ Looper•°</button>
  <button disabled={readingSound} onClick={()=>filePicker.current?.click()}>＋ WAV ou MP3</button></div>
  {sounds.length>0&&<Playlist sounds={sounds} disabled={readingSound||recording} save={async file=>{const ok=await selectSound('',file);if(ok)navigate('play');return ok}}/>}
  {recording&&<small>Termine ta prise MIDI pour accéder au looper.</small>}

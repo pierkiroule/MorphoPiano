@@ -154,6 +154,7 @@ export async function prepareFiles(events:Event[],keep:string){
  await unlock();releaseExcept([keep,...ids]);
  for(const id of ids)await loadSound(ctx!,id);
 }
+export function startFileLoop(){if(!capturing&&live?.mode===4)live.begin(live.ctx.currentTime)}
 export function nextTurn(){return live&&ctx?live.wait(ctx.currentTime):0}
 export function endLoop(){if(live)live.stopLoop(live.ctx.currentTime);}
 export function configureAir(m:Morph){

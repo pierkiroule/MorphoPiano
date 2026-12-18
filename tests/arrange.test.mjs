@@ -22,3 +22,10 @@ test('second pass of piano capture mixes with drums and respects muted layers',(
  s.tracks[1].push({time:.5,velocity:100,buffer:{numberOfChannels:1,getChannelData:()=>Float32Array.of(1)}});
  assert.ok(combine(s,200,pcm).channels[0][100]>.4);
 });
+test('the last sample of a complete capture remains finite without trailing frames',()=>{
+ const s=new LoopSet();s.arm(0);s.note(0,60,90);s.close(1);
+ const a=new Float32Array(220).fill(.25);
+ const out=combine(s,100,{rate:100,frames:220,channels:[a,a],peak:.25});
+ assert.ok(out.channels[0].every(Number.isFinite));
+ assert.equal(out.peak,.25);
+});

@@ -58,7 +58,7 @@ export class LoopSet{
  }
  close(t:number){
   if(this.start===null)return false;
-  const duration=Math.min(limit,t-this.start);
+  const duration=Math.min(this.period||limit,t-this.start);
   if(!this.period&&duration<.35)return false;
   for(const x of this.sounding.values())x.part.duration=Math.max(.015,this.start+duration-x.at);
   this.sounding.clear();

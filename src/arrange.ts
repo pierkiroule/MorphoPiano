@@ -52,7 +52,7 @@ export function combine(s:LoopSet,rate:number,piano?:PCM){
   const src=piano.channels[Math.min(k,piano.channels.length-1)];
   for(let i=0;i<frames;i++){
    const j=start+i*piano.rate/rate,idx=Math.floor(j),f=j-idx;
-   const y=src[idx]*(1-f)+src[idx+1]*f;
+   const y=src[idx]*(1-f)+(src[idx+1]??src[idx])*f;
    a[i]+=y*Math.min(1,i/(rate*.002),(frames-i-1)/(rate*.002));
    peak=Math.max(peak,Math.abs(a[i]));
   }
