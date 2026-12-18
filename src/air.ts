@@ -1,3 +1,4 @@
+import {remaining,densityGain} from './arrange.ts';
 import {grains,texture} from './grain.ts';
 import {bufferFor,loadSound,releaseExcept} from './sounds.ts';
 import type {Morph} from './morph.ts';
@@ -66,6 +67,8 @@ class Layer{
    });
  }
 
+ started=0;density=0;lastHit=-Infinity;duck?:GainNode;
+ wait(t:number){return this.loop?.buffer?remaining(t,this.started,this.loop.buffer.duration):0}
  fileId='';loop?:AudioBufferSourceNode;
  stopLoop(t:number){
    if(this.loop){this.bus.gain.setTargetAtTime(0,t,.02);this.loop.stop(t+.12);this.loop=undefined;}
@@ -74,7 +77,10 @@ class Layer{
  out:GainNode;bus:GainNode;ctx:BaseAudioContext;buffers:AudioBuffer[]=[];
  constructor(c:BaseAudioContext){this.ctx=c;this.out=c.createGain();this.out.connect(c.destination);this.bus=c.createGain();this.bus.connect(this.out);}
  set(m:Morph,t:number){
+   if(this.grain?.autoAir&&!m.autoAir)this.duck?.gain.setTargetAtTime(1,t,.08);
    this.grain=m;
+   const moving=!!this.loop&&m.air===4&&m.soundId!==this.fileId;
+   if(moving&&this.wait(t)<.15)t+=this.wait(t);
    const mode=m.air??0,level=m.airLevel??.48;
    const id=mode===4?m.soundId??'':'';
    if(mode!==this.mode||id!==this.fileId){
@@ -84,15 +90,28 @@ class Layer{
      this.pattern=new Pattern();this.mode=mode;this.level=-1;this.bus.gain.value=0;
      if(mode&&mode<4){const k=mode-1;this.buffers[k]??=sample(this.ctx,k);if(mode===3)this.buffers[3]??=sample(this.ctx,3);}
    }
+   if(moving)this.begin(t);
    if(level!==this.level){this.level=level;this.bus.gain.setTargetAtTime(mode===4?level*.55:level,t,.02);}
+ }
+ begin(t:number){
+   const b=bufferFor(this.fileId);
+   if(!b||this.loop)return;
+   const source=this.ctx.createBufferSource(),g=this.ctx.createGain();
+   source.buffer=b;source.loop=true;source.connect(g).connect(this.bus);source.start(t);
+   this.started=t;this.loop=source;this.duck=g;
  }
  hit(n:number,v:number,t:number){
    if(this.mode>=5){this.dust(n,v,t);return;}
    if(this.mode===4){
-     const b=bufferFor(this.fileId);
-     if(!b||this.loop)return;
-     const source=this.ctx.createBufferSource();
-     source.buffer=b;source.loop=true;source.connect(this.bus);source.start(t);this.loop=source;
+     this.begin(t);
+     if(this.grain?.autoAir&&this.duck){
+      this.density=this.density*Math.exp(-(t-this.lastHit)/.75)+.45+v/150;
+      this.lastHit=t;
+      const gain=this.duck.gain;
+      gain.cancelScheduledValues(t);
+      gain.setTargetAtTime(densityGain(this.density),t,.08);
+      gain.setTargetAtTime(1,t+.48,.55);
+     }
      return;
    }
    for(const [k,wait,speed,amp] of this.pattern.hit(this.mode,n,v,t)){
@@ -124,8 +143,8 @@ export async function unlock(){
  ctx??=new AudioContext({latencyHint:'interactive'});
  await ctx.resume();
 }
-export async function pickSound(id:string,file?:File){
- await unlock();const item=await loadSound(ctx!,id,file);releaseExcept([item.id]);return item;
+export async function pickSound(id:string,file?:File,keep=""){
+ await unlock();const item=await loadSound(ctx!,id,file);releaseExcept([keep,item.id]);return item;
 }
 export async function prepareFiles(events:Event[],keep:string){
  const ids=new Set<string>();
@@ -135,6 +154,7 @@ export async function prepareFiles(events:Event[],keep:string){
  await unlock();releaseExcept([keep,...ids]);
  for(const id of ids)await loadSound(ctx!,id);
 }
+export function nextTurn(){return live&&ctx?live.wait(ctx.currentTime):0}
 export function endLoop(){if(live)live.stopLoop(live.ctx.currentTime);}
 export function configureAir(m:Morph){
  if(capturing||!ctx)return;

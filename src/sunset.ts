@@ -161,7 +161,6 @@ export class Sunset{
   g.save();g.strokeStyle=axis;g.lineWidth=1;g.shadowColor=color;g.shadowBlur=4+o*8;
   g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.restore();
  }
- snapshot(name:string){this.canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='pianOrizon-'+name.replace(/[^\p{L}\p{N}-]/gu,'-')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);});}
  dispose(){this.canvas.remove();}
 }
 

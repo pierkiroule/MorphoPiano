@@ -1,3 +1,6 @@
+import {Playlist} from './Playlist';
+import {captureLoop} from './loopCapture';
+import {nextTurn} from './air';
 import {Looper,Session,type LoopHandle} from './Looper';
 import {readAccount} from './account';
 import {Crown,Recorder,Trace} from './Console';
@@ -40,7 +43,7 @@ const initialPreset=readPreset(location.hash);
 function loadStudies():Study[]{try{const a=JSON.parse(localStorage.getItem('morphopiano-studies-v1')||'[]');return Array.isArray(a)?a.map(normalizeStudy).filter((x):x is Study=>x!==null).slice(0,40):[];}catch{return [];}}
 function loadWork():Work{try{return cleanWork(JSON.parse(localStorage.getItem('morphopiano-work-v1')||'null'))??emptyWork();}catch{return emptyWork();}}
 type View='play'|'lab'|'edition'|'library'|'usb'|'layout'|'sky'|'pedal'|'loop';
-const titles={loop:'Looper•°',play:'Mon Piano•°',lab:'Mon Labo•°',library:'Mes O•°',edition:'Mon Studio•°',usb:'Matériel et connexion',layout:'Personnaliser',sky:'Atmosphère',pedal:'Pédale centrale'};
+const titles={loop:'Looper•°',play:'Mon Piano•°',lab:'Mon Labo•°',library:'Mes O•°',edition:'Mon Studio•°',usb:'Matériel et connexion',layout:'Personnaliser',sky:'Ambiance',pedal:'Pédale centrale'};
 function readLocal(key:string){try{return JSON.parse(localStorage.getItem('po-'+key)??'null')}catch{return null}}
 const last=readLocal('instrument');
 function App(){
@@ -57,7 +60,7 @@ function App(){
  const dialog=useRef<HTMLDialogElement>(null);
  const [index,setIndex]=useState(()=>Math.max(0,MORPHS.findIndex(m=>m.id===(initialPreset?.morph.id??last?.id)))),[profiles,setProfiles]=useState(()=>({...load(),...(initialPreset?{[initialPreset.morph.id]:initialPreset.morph}:{})})),[mix,setMix]=useState(initialPreset?.mix??(Number.isFinite(last?.mix)?Math.min(1,Math.max(0,last.mix)):.65)),[ready,setReady]=useState(false),[loading,setLoading]=useState(false),[message,setMessage]=useState(''),[ports,setPorts]=useState<UsbPorts>({inputs:[],outputs:[]}),[input,setInput]=useState(''),[output,setOutput]=useState(''),[connectedName,setConnectedName]=useState(''),[midiSeen,setMidiSeen]=useState(false),[manualPorts,setManualPorts]=useState(false),[oscillate,setOscillate]=useState(false),[period,setPeriod]=useState(last?.period>=2&&last.period<=20?Number(last.period):PEDAL_LEG_SECONDS);
  const [custom,setCustom]=useState<Morph|null>(()=>!initialPreset&&last?.custom?normalizeMorph(MORPHS[index],last.custom):null);
- const [immersive,setImmersive]=useState(false),[studies,setStudies]=useState(loadStudies),[studyName,setStudyName]=useState(''),[notice,setNotice]=useState(''),[sculptureReady,setSculptureReady]=useState(false);
+ const [immersive,setImmersive]=useState(false),[studies,setStudies]=useState(loadStudies),[studyName,setStudyName]=useState(''),[notice,setNotice]=useState('');
  const [view,setView]=useState<View>('play'),[work,setWork]=useState(loadWork),[history,setHistory]=useState<Work[]>([]),[recording,setRecording]=useState(false),[busy,setBusy]=useState(false),[position,setPosition]=useState(0),[workMessage,setWorkMessage]=useState(''),[masterReady,setMasterReady]=useState(false),[encoding,setEncoding]=useState(false),[playArt,setPlayArt]=useState<{morph:Morph;mix:number;index:number}|null>(null),[replaceLabel,setReplaceLabel]=useState('');
  const [live,setLive]=useState(false),[restoring,restore]=useState(false);const [selected,select]=useState('');const [masterSettings,setMasterSettings]=useState<MasterSettings>({...MASTER_PRESETS.Naturel}),[processedReady,setProcessedReady]=useState(false),[auditioned,setAuditioned]=useState(false),[masterInfo,setMasterInfo]=useState<{title:string;rawPeak:number;peak?:number;rate:number;channels:number;seconds:number}|null>(null);
  const [responseId,setResponseId]=useState('');
@@ -76,6 +79,27 @@ function App(){
  const variant=custom??profiles[MORPHS[index].id],comparing=reference===variant;
  const [air,setAir]=useState<number>(skies[last?.air]?Number(last.air):0),[airLevel,setAirLevel]=useState<number>(Number.isFinite(last?.airLevel)?last.airLevel:.48);
  const [sounds,setSounds]=useState<Sound[]>([]),[soundId,setSoundId]=useState<string>(last?.soundId??'');
+ const [autoAir,setAutoAir]=useState(()=>readLocal('autoAir')===true);
+ const [queued,setQueued]=useState('');
+ const switchTimer=useRef(0),switchVersion=useRef(0);
+ function cancelQueue(){switchVersion.current++;clearTimeout(switchTimer.current);setQueued('')}
+ useEffect(()=>{if(busy||air!==4||chopping||view==='loop')cancelQueue()},[busy,air,chopping,view]);
+ useEffect(()=>()=>clearTimeout(switchTimer.current),[]);
+ async function queueSound(id:string){
+  cancelQueue();const version=switchVersion.current;
+  if(!id||busy||readingSound)return;
+  setQueued(id);setAudioError('');
+  try{
+   const item=await pickSound(id,undefined,soundId);
+   if(version!==switchVersion.current)return;
+   setAwake(true);
+   const wait=nextTurn();
+   const commit=()=>{if(version!==switchVersion.current||transport.current)return;
+    setSoundId(item.id);setAir(4);setQueued('')};
+   if(wait>.12)switchTimer.current=window.setTimeout(commit,(wait-.07)*1000);
+   else commit();
+  }catch(e){if(version===switchVersion.current){cancelQueue();setAudioError(String(e));setWorkMessage('Boucle indisponible. Ouvre Ambiance.');}}
+ }
  const [readingSound,setReadingSound]=useState(false),[audioError,setAudioError]=useState('');
  const loop=useRef<LoopHandle>(null);
  const [session]=useState(()=>new Session());
@@ -85,7 +109,7 @@ function App(){
  useEffect(()=>{listSounds().then(setSounds).catch(()=>setAudioError('Stockage local indisponible.'))},[]);
  async function selectSound(id:string,file?:File){
    if(busy||readingSound)return false;
-   setReadingSound(true);setAudioError('');
+   cancelQueue();setReadingSound(true);setAudioError('');
    try{
      const item=await pickSound(id,file);
      setSounds(old=>[item,...old.filter(x=>x.id!==item.id)]);
@@ -97,7 +121,7 @@ function App(){
  const [before,compare]=useState<Morph|null>(null);
  const memoryKey='po-reso-v1:'+JSON.stringify([variant.id,custom?.name,variant.voice,variant.voice2,variant.color]);
  
- const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),air,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[mode,comparing,index,before,variant,air,wear,reactivity,second,seed,airLevel,soundId]);
+ const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),air,autoAir,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[mode,comparing,index,before,variant,air,autoAir,wear,reactivity,second,seed,airLevel,soundId]);
  const art=ATELIER[playArt?.index??index],visibleProfile=playArt?.morph??profile,displayName=playArt?playArt.morph.name:(variant.name),themeColor=orizonColor(visibleProfile,playArt?.index??index);
  const native=useRef<NativeMorph|null>(null),midi=useRef<PianoMidi|null>(null),stage=useRef<HTMLDivElement>(null),dance=useRef<Sunset|null>(null),pulse=useRef<Pulse>(calm()),take=useRef<Take|null>(null),takeTimer=useRef<number>(0),replaceId=useRef<string|null>(null),workRef=useRef(work),transport=useRef<AbortController|null>(null),playArtRef=useRef<{morph:Morph;mix:number;index:number}|null>(null),master=useRef<{piano?:PCM;raw:PCM;pcm:PCM|null;work:Work}|null>(null),sustainDown=useRef(false),pedalDown=useRef(false),generation=useRef(0),state=useRef({profile,mix,index,oscillate,period}),pedalGesture=useRef<PedalGesture|null>(null),gestureTick=useRef(0),held=useRef(new Set<number>());
  const armed=useRef(false);const connecting=useRef(false),autoConnect=useRef(true),midiSeenRef=useRef(false),disconnecting=useRef<Promise<void>>(Promise.resolve());
@@ -112,7 +136,7 @@ function App(){
  function noteOn(n:number,v:number){if(!native.current)return;const now=performance.now();if(armed.current&&!transport.current&&!take.current){armed.current=false;beginTake(now);}if(take.current)bars.current=[...bars.current.slice(-23),v];take.current?.on(n,v,now);held.current.add(n);native.current?.on(n,v);airNote(n,v);signal(n,v);}
  function noteOff(n:number){take.current?.off(n,performance.now());held.current.delete(n);native.current?.off(n);}
  function sustain(on:boolean){sustainDown.current=on;take.current?.pedal(on,performance.now());native.current?.sustain(on);dance.current?.sustain(on);}
- function resetNative(){loop.current?.stop();listener.current?.clear();silence();armed.current=false;setRecording(false);pedalGesture.current=null;if(take.current)finishTake();transport.current?.abort();pedalDown.current=false;sustainDown.current=false;held.current.clear();pulse.current=calm();dance.current?.resetNotes();native.current?.panic();native.current=null;midiSeenRef.current=false;setMidiSeen(false);setConnectedName('');setReady(false);setOscillate(false);}
+ function resetNative(){cancelQueue();loop.current?.stop();listener.current?.clear();silence();armed.current=false;setRecording(false);pedalGesture.current=null;if(take.current)finishTake();transport.current?.abort();pedalDown.current=false;sustainDown.current=false;held.current.clear();pulse.current=calm();dance.current?.resetNotes();native.current?.panic();native.current=null;midiSeenRef.current=false;setMidiSeen(false);setConnectedName('');setReady(false);setOscillate(false);}
  function stop(){autoConnect.current=false;generation.current++;resetNative();const m=midi.current;midi.current=null;if(m)disconnecting.current=m.dispose();setLoading(false);setPorts({inputs:[],outputs:[]});setInput('');setOutput('');setManualPorts(false);setMessage('Piano déconnecté.');}
  // Both the screen's continuous mode and the physical pedal use the same oscillator.
  function advancePedal(now:number){const g=pedalGesture.current;if(!g?.down)return g?.value??state.current.mix;const at=Math.max(now,gestureTick.current),elapsed=(at-gestureTick.current)/1000;gestureTick.current=at;const r=stepPedal(g,elapsed,state.current.period);g.phase=r.phase;g.value=r.value;return g.value;}
@@ -121,7 +145,7 @@ function App(){
  function toggleOsc(){if(pedalDown.current)return;if(state.current.oscillate){freezePedal();setOscillate(false);}else{startPedal();setOscillate(true);}}
  function changePedalSpeed(v:number){if(pedalGesture.current?.down)advancePedal(performance.now());setPeriod(v);state.current.period=v;}
  function manual(v:number){pedalGesture.current=null;setOscillate(false);setMix(v);}
- useEffect(()=>{const el=stage.current;if(!el)return;let d:Sunset|null=null;try{d=new Sunset(el);setSculptureReady(true);d.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{setMessage('Animation indisponible : le piano reste jouable.');}dance.current=d;const resize=()=>d?.resize(el.clientWidth||1,el.clientHeight||1),ro=new ResizeObserver(resize);ro.observe(el);resize();let raf=0,last=performance.now();
+ useEffect(()=>{const el=stage.current;if(!el)return;let d:Sunset|null=null;try{d=new Sunset(el);d.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{setMessage('Animation indisponible : le piano reste jouable.');}dance.current=d;const resize=()=>d?.resize(el.clientWidth||1,el.clientHeight||1),ro=new ResizeObserver(resize);ro.observe(el);resize();let raf=0,last=performance.now();
  const frame=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;const s=state.current;const playback=playArtRef.current;let x=playback?.mix??s.mix;if(pedalGesture.current?.down&&!transport.current){x=advancePedal(now);if(Math.abs(x-s.mix)>.001)setMix(x);}
 
  const p=pulse.current;p.energy*=Math.exp(-dt*1.25);p.density*=Math.exp(-dt*.75);
@@ -311,6 +335,7 @@ function App(){
  const pinList=[...MORPHS.map((m,i)=>({id:m.id,name:m.name,run:()=>chooseBase(i)})),...studies.map(s=>({id:s.id,name:s.name,run:()=>recallStudy(s)}))];
  const pinned=pinList.filter(x=>layout.pins.includes(x.id));
  function modify(){setChem(true);navigate('lab')}
+ const soundName=(id:string)=>sounds.find(x=>x.id===id)?.name.replace(/\.(wav|mp3)$/i,'')??'Mes sons';
  const tabs=['play','lab','library','edition'] as const;
  const nav=<nav className="dock" aria-label="Espaces" style={{'--page':Math.max(0,tabs.findIndex(v=>v===view))} as React.CSSProperties}>{tabs.map((v,i)=><button key={v} disabled={busy} aria-current={view===v?'page':undefined} onClick={()=>{if(v==='lab')setChem(false);navigate(v)}}>
  <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="16" cy="12" r="9"/><path d={['M1 12H31','M16 3V21M7 12H25M11 5L21 19','M11 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M26 3h4','M1 12H10L13 7L16 17L19 5L22 12H31'][i]}/></svg>{['Piano','Labo','Mes O•°','Studio'][i]}</button>)}</nav>;
@@ -331,11 +356,10 @@ function App(){
  };
  return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos account={account} update={setAccount} resume={!first} current={displayName} world={world} recording={recording} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{chooseBase(start);closeIntro()}} close={closeIntro}/>}
  <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>setIntro(true)} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{ready?'MIDI connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
- <p className="motto">Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</p></header>
+ </header>
  {!ready&&!immersive&&<button className="requirements" onClick={()=>navigate('usb')}>
  <span><strong>Matériel requis</strong> · Piano avec MIDI USB et interface audio USB intégrée</span><span>Vérifier ›</span></button>}
  {!immersive&&!navigator.requestMIDIAccess&&<p role="alert">Web MIDI indisponible ici. Ouvre cette page dans un navigateur compatible sur un appareil prenant en charge le MIDI USB.</p>}
- {air===4&&awake&&<button onClick={()=>{silence();setAir(0)}}>■ Arrêter la boucle</button>}
  {air>0&&<button className="audio-wake" hidden={awake} onClick={e=>{if(air===4){navigate("sky");void selectSound(soundId);return;}void unlock().then(()=>{configureAir(profile);setAwake(true)}).catch(()=>navigate('sky'))}}>Activer {skies[air]}</button>}
  {view==='play'&&nav}
  <div className="sun-panel">
@@ -343,7 +367,6 @@ function App(){
  <Crown index={index%12} mix={mix} select={n=>chooseBase(world+n)} change={manual} edit={modify} immerse={()=>setImmersive(v=>!v)} disabled={busy||intro||view!=='play'} wake={wake}/>
  <button className="world" disabled={busy} onClick={()=>setIntro(true)}>{world?'PATINE':'PRISME'}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
  <output className="mix-value">{Math.round((playArt?.mix??mix)*100)} %</output>
- <button className="sun-photo" aria-label="Enregistrer une image du Sunset" disabled={!sculptureReady} onClick={()=>dance.current?.snapshot(displayName)}>Photo ↗</button>
  </div>
  <div className="sun-title">
  <button aria-label="Orizon précédent" disabled={busy} onClick={()=>chooseBase(world+(index+11)%12)}>‹</button>
@@ -351,15 +374,21 @@ function App(){
  <button aria-label="Orizon suivant" disabled={busy} onClick={()=>chooseBase(world+(index+1)%12)}>›</button>
  </div>
  <p className="sound-story">{visibleProfile.description}</p>
+ {air===4&&awake&&<div className="now-loop">
+ <button aria-label="Arrêter la boucle" onClick={()=>{cancelQueue();silence();setAir(0)}}>■</button>
+ <select aria-label="Changer de boucle à la fin du tour" disabled={busy||readingSound} value={queued||soundId} onChange={e=>void queueSound(e.target.value)}>
+ {sounds.map(x=><option key={x.id} value={x.id}>{queued===x.id?'Ensuite · ':''}{soundName(x.id)}</option>)}</select>
+ {queued?<button onClick={cancelQueue}>Annuler</button>:sounds.length>1&&<button disabled={busy||readingSound} aria-label="Boucle suivante" onClick={()=>void queueSound(sounds[(sounds.findIndex(x=>x.id===soundId)+1)%sounds.length].id)}>›</button>}
+ </div>}
  <div className="sun-tools">
- <button disabled={busy} onClick={()=>navigate('sky')}>{air?skies[air]:world?'Grain•°':'Ambiance'}</button>
+ <button disabled={busy} onClick={()=>navigate('sky')}>{air&&air!==4?skies[air]:'Ambiance'}</button>
  <Recorder active={recording} disabled={busy} start={started} notes={bars} press={()=>ready?record():navigate('usb')}/>
- <button aria-expanded={expanded} onClick={()=>{if(immersive)setImmersive(false);expand(!expanded);if(!expanded)requestAnimationFrame(()=>document.querySelector('.gesture-guide')?.scrollIntoView({block:'center'}))}}>{expanded?'Réduire':'Commandes'}</button>
+ <button aria-expanded={expanded} onClick={()=>{if(immersive)setImmersive(false);expand(!expanded);if(!expanded)requestAnimationFrame(()=>document.querySelector('.deck')?.scrollIntoView({block:'center'}))}}>{expanded?'Réduire':'Commandes'}</button>
  </div>
  {pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
  </div>
  <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing||view==='loop'} mode={mode} compare={compare}/>
- {expanded&&<><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p>
+ {expanded&&<><details><summary>Gestes du soleil</summary><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p></details>
  <section className="deck">
  {layout.order.map(k=>k!=='record'&&layout.show.includes(k)&&widgets[k]&&<div key={k} className={'tile '+(layout.wide.includes(k)?'wide':'')}>{widgets[k]}</div>)}
  </section>
@@ -394,46 +423,50 @@ function App(){
  <Chopper key={soundId} id={soundId} c={padAudio} b={clipBuffer} name={sounds.find(x=>x.id===soundId)?.name??'Boucle'} leave={()=>setChopping(false)}
  useLoop={async file=>{const ok=await selectSound('',file);if(ok){setChopping(false);navigate('play');}return ok;}}/>
  {audioError&&<p role="alert">{audioError}</p>}</>}
- {view==='loop'&&padAudio&&<Looper send={d=>midi.current?.send(d)} ref={loop} c={padAudio} s={session} ready={ready} transfer={async file=>{
+ {view==='loop'&&busy&&<button onClick={cancelTransport}>Annuler le transfert USB</button>}
+ {view==='loop'&&padAudio&&<Looper bounce={async()=>{
+  if(!native.current||transport.current)throw Error('Connecte le piano USB.');
+  if(held.current.size||sustainDown.current)throw Error('Relâche les touches et la pédale.');
+  const ctrl=new AbortController();transport.current=ctrl;setBusy(true);panicSound();
+  try{return await captureLoop(session,d=>midi.current?.send(d),ctrl.signal)}
+  finally{transport.current=null;setBusy(false);native.current?.configure(state.current.profile,state.current.mix)}
+ }} send={d=>midi.current?.send(d)} ref={loop} c={padAudio} s={session} ready={ready} transfer={async file=>{
   const ok=await selectSound('',file);
-  if(ok){setAirLevel(.72);setWorkMessage('Boucle dans Mes sons · joue une note pour démarrer.');navigate('play')}
+  if(ok){setAirLevel(.72);setWorkMessage('Boucle prête · joue pour démarrer.');navigate('play')}
   return ok;
  }}/>}
  {view==='sky'&&!chopping&&<div className="sky">
- <button className="primary" disabled={busy||recording||readingSound} onClick={()=>void openLoop()}>◎ Looper•° · 3 pistes</button>
+ <div className="work-actions"><button className="primary" disabled={busy||recording||readingSound} onClick={()=>void openLoop()}>◎ Looper•°</button>
+ <button disabled={readingSound} onClick={()=>filePicker.current?.click()}>＋ WAV ou MP3</button></div>
+ {sounds.length>0&&<Playlist sounds={sounds} disabled={readingSound||recording} save={async file=>{const ok=await selectSound('',file);if(ok)navigate('play');return ok}}/>}
  {recording&&<small>Termine ta prise MIDI pour accéder au looper.</small>}
-   <div className="sky-choice">{skies.map((name,i)=>(world?i===0||i>=4:i<5)&&<button key={name} disabled={busy||readingSound} aria-pressed={i===air} onClick={()=>{
+   <details open={air!==4&&!sounds.length}><summary>{world?'Grain•°':'Textures'}{air!==4&&' · '+skies[air]}</summary><div className="sky-choice">{skies.map((name,i)=>(world?i===0||i>=5:i<4)&&<button key={name} disabled={busy||readingSound} aria-pressed={i===air} onClick={()=>{
     setAudioError('');
     if(i>=5&&air<5)setAirLevel(.24);
-    if(i===4){
-      if(sounds.length)void selectSound(sounds.find(x=>x.id===soundId)?.id??sounds[0].id);
-      else filePicker.current?.click();
-      return;
-    }
     if(i)void unlock().then(()=>{setAwake(true)}).catch(()=>{setAir(0);setNotice('Audio indisponible. Le piano reste actif.');});
     setAir(i);
-  }}>{name}</button>)}</div>
+  }}>{name}</button>)}</div></details>
   <input hidden ref={filePicker} type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" onChange={e=>{
     const f=e.target.files?.[0];e.target.value='';if(f)void selectSound('',f);
   }}/>
   {readingSound&&<p role="status">Préparation du son…</p>}
   {audioError&&<p role="alert">{audioError}</p>}
-  {air===4&&<>
-   {sounds.some(x=>x.id===soundId)&&<div className="chop-entry">
-    <strong>Drum Chopper•°</strong><p>Découpe le son sélectionné en 8 pads et compose une boucle.</p>
+  {sounds.length>0&&<>
+   {air===4&&<label className="local-check"><input type="checkbox" checked={autoAir} onChange={e=>{setAutoAir(e.target.checked);try{localStorage.setItem('po-autoAir',JSON.stringify(e.target.checked))}catch{}}}/> Auto · baisser la boucle quand le jeu se densifie</label>}
+   {air===4&&sounds.some(x=>x.id===soundId)&&<details className="chop-entry"><summary>Découper le son actif</summary>
     <button disabled={readingSound||recording} onClick={async()=>{
      if(await selectSound(soundId)){silence();setChopping(true);dialog.current?.scrollTo(0,0);}
     }}>Découper et séquencer</button>
     {recording&&<small>Termine ta prise pour ouvrir le découpage.</small>}
-   </div>}
+   </details>}
    {sounds.map(x=><div key={x.id} className="study-row">
-    <button style={{overflowWrap:'anywhere'}} disabled={readingSound} aria-pressed={x.id===soundId} onClick={()=>void selectSound(x.id)}>{x.id===soundId?'✓ ':''}{x.name}</button>
-    <button disabled={readingSound} aria-label={'Supprimer '+x.name} onClick={async()=>{
+    <button style={{overflowWrap:'anywhere'}} disabled={readingSound} aria-pressed={air===4&&x.id===soundId} onClick={()=>void queueSound(x.id)}>{queued===x.id?"Ensuite · ":air===4&&x.id===soundId?'✓ ':''}{x.name}</button>
+    <button disabled={readingSound||!!queued||recording} aria-label={'Supprimer '+x.name} onClick={async()=>{
       if(!confirm('Retirer ce son du navigateur ? Les prises qui l’utilisent demanderont de le réimporter. Le fichier du téléphone reste intact.'))return;
       try{await removeSound(x);setSounds(old=>old.filter(y=>y.id!==x.id));if(soundId===x.id){setAir(0);setSoundId('');silence();}}
       catch{setAudioError('Suppression impossible.')}
     }}>×</button></div>)}
-   <button className="primary" disabled={readingSound} onClick={()=>filePicker.current?.click()}>＋ Ajouter un WAV ou MP3</button>
+
    <small>3 min · 40 Mo maximum. Fichier conservé sur cet appareil.</small>
   </>}
   {air>=5&&<div className="grain-settings">

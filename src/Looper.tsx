@@ -1,5 +1,6 @@
 import React,{useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {PianoLayers,isNote,LoopSet,drum,names,banks,keys,limit,mixTracks,renderTrack} from './looper';
+import {hasPiano,combine} from './arrange';
 import {download,wav24} from './edition';
 import type {PianoEvent} from './usbPiano';
 import './looper.css';
@@ -8,9 +9,9 @@ export class Session extends LoopSet{
  samples=new Map<number,{name:string;audio:AudioBuffer}>();
 }
 export type LoopHandle={midi:(e:PianoEvent)=>boolean;stop:()=>void};
-type Props={send:(d:number[])=>unknown;s:Session;c:AudioContext;transfer:(f:File)=>Promise<boolean>;ready:boolean};
+type Props={bounce:()=>Promise<import('./edition').PCM>;send:(d:number[])=>unknown;s:Session;c:AudioContext;transfer:(f:File)=>Promise<boolean>;ready:boolean};
 const tones=['#efc084','#81d6cd','#cba5ed'];
-export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,transfer,ready,send},ref){
+export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,transfer,ready,send,bounce},ref){
  const [layers]=useState(()=>new PianoLayers(send));
  const [,refresh]=useState(0),[message,tell]=useState(''),[loading,lock]=useState(false);
  const playheads=useRef(new Map<number,{node:AudioBufferSourceNode;gain:GainNode}>());
@@ -113,11 +114,17 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
    s.samples.set(k,{name:file.name.slice(0,-4),audio});tell('WAV affecté au pad. Les frappes déjà posées restent intactes.');
   }catch(e){tell(String(e))}finally{lock(false)}
  }
- async function save(toAir:boolean){
+ const [title,rename]=useState('');
+ async function save(toAir:boolean,drumsOnly=false){
   if(s.active||loading)return;
   stop();lock(true);
   try{
-   const blob=wav24(mixTracks(s,c.sampleRate)),name='Loop '+new Date().toISOString().slice(11,19).replaceAll(':','-')+'.wav';
+   const piano=toAir&&!drumsOnly&&hasPiano(s);
+   tell(piano?'Capture USB du piano sur deux tours. Ne joue pas pendant le transfert.':'Préparation de la boucle…');
+   const pcm=combine(s,c.sampleRate,piano?await bounce():undefined);
+   const name=(title.trim()||'Loop '+new Date().toLocaleTimeString('fr-FR').replaceAll(':','-'))+'.wav';
+   const blob=wav24(pcm);
+   tell('');
    if(toAir){if(!await transfer(new File([blob],name,{type:'audio/wav'})))tell('Transfert impossible. Vérifie le stockage local.')}
    else download(blob,name);
   }catch(e){tell(String(e))}finally{lock(false)}
@@ -155,14 +162,17 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
  <div className="work-actions">
  {s.drums&&<><button disabled={loading||s.active} onClick={()=>input.current?.click()}>WAV → pad {s.pad+1}</button>
  <input hidden type="file" accept=".wav,audio/wav" ref={input} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/></>}
- {s.hasDrums&&<button className="primary" disabled={!s.period||s.active||loading} onClick={()=>void save(true)}>Drums → Ambiance</button>}
+ {s.period>0&&<button className="primary" disabled={!s.period||s.active||loading} onClick={()=>void save(true)}>Utiliser en ambiance</button>}
  </div>
- <details><summary>Mixage et export WAV</summary>
+ {s.period>0&&hasPiano(s)&&<small>Les pistes piano sont rejouées deux fois sur le Yamaha pour conserver les résonances. Entrée USB stéréo requise.</small>}
+ <details><summary>Nom, mixage et export</summary>
+ <input aria-label="Nom de la boucle" placeholder="Nom de la boucle" value={title} maxLength={40} onChange={e=>rename(e.target.value)}/>
+ {hasPiano(s)&&s.hasDrums&&<button disabled={s.active||loading} onClick={()=>void save(true,true)}>Transférer les drums seuls</button>}
  {s.tracks.map((a,i)=><label key={i}>Piste {i+1}<input type="range" min="0" max="1" step=".01" value={s.volume[i]} onChange={e=>{s.volume[i]=+e.target.value;gain(i);change()}}/></label>)}
  <div className="work-actions">
  <button disabled={s.active||loading||!s.hasDrums} onClick={()=>void save(false)}>WAV des drums</button>
  <button disabled={s.active||loading||!s.tracks[s.selected].length} onClick={()=>{if(confirm('Effacer la piste '+(s.selected+1)+' ?')){remove(s.selected);s.clear(s.selected);change()}}}>Effacer la piste {s.selected+1}</button>
  {s.drums&&<button disabled={s.active||loading} onClick={()=>{s.samples.delete(s.bank*8+s.pad);change()}}>Restaurer le pad</button>}</div>
- <small>Les pistes et pads restent en mémoire jusqu’au rechargement. Seules les percussions sont rendues en WAV et transférées dans Mes sons.</small></details>
+ <small>Les pistes et pads restent en mémoire jusqu’au rechargement. Le transfert conserve le mix dans Mes sons.</small></details>
  </div>
 });

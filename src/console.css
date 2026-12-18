@@ -16,9 +16,8 @@ body:has(.patine){background:radial-gradient(ellipse at 50% 25%,#2b1f18,#100d0b 
 .crown .bead{filter:drop-shadow(0 0 3px currentColor)}
 .console .sun-panel button{color:var(--ink);border:0;background:none;min-height:44px;font-weight:400;padding:6px 12px}
 .console .sun-panel button:focus-visible,.crown:focus-visible,.console .dock button:focus-visible{outline:2px solid var(--edition);outline-offset:-3px}
-.console .stage .world,.console .stage .sun-photo,.mix-value{position:absolute;z-index:3;font:11px system-ui;letter-spacing:.11em}
+.console .stage .world,.mix-value{position:absolute;z-index:3;font:11px system-ui;letter-spacing:.11em}
 .console .stage .world{left:0;top:0;color:var(--edition)}
-.console .stage .sun-photo{right:0;top:0;color:#ddd9d2}
 .mix-value{bottom:4px;left:50%;transform:translateX(-50%);color:var(--edition);pointer-events:none}
 .sun-title,.sun-tools,.waves>div,.note-bars{display:flex;align-items:center;justify-content:center}
 .console .sun-title{max-width:465px;margin:6px auto 0}
@@ -57,7 +56,7 @@ body:has(.patine){background:radial-gradient(ellipse at 50% 25%,#2b1f18,#100d0b 
  .console.instrument .sun-panel .stage,.console.instrument.immersive .sun-panel .stage{height:100%}
  .console .atelier-header{position:absolute;top:0;left:2%;right:2%;z-index:6;border:0;padding:4px}
  .console .atelier-header button.signature{font-size:22px}
- .console .stage .world,.console .stage .sun-photo{top:46px}
+ .console .stage .world{top:46px}
  .console .sun-title{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:44%;z-index:7;margin:0}
  .console .sound-name strong{font-size:24px}
  .console .sound-name small,.console .sound-story,.console>.requirements,.console>.dock,.console>.audio-wake,.console>p[role=alert]{display:none}
@@ -87,4 +86,21 @@ body:has(.patine){background:radial-gradient(ellipse at 50% 25%,#2b1f18,#100d0b 
  .console .atelier-header button.signature{font-size:18px}
  .console .atelier-header .quiet,.console .atelier-header .link-usb{padding:4px;font-size:10px}
  .console:has(.deck){padding-bottom:85px}
+}
+.console .now-loop{display:flex;align-items:center;justify-content:center;max-width:min(340px,96%);margin:0 auto 8px;gap:3px;border-radius:28px;background:#ffffff08;border:1px solid #fff1}
+.console .now-loop select,.playlist select,.playlist input{font:14px system-ui;min-width:0;max-width:100%;border:0;border-radius:10px;background:#18181c;color:var(--ink);height:44px;padding:0 10px}
+.console .now-loop select{background:transparent;flex:1;text-overflow:ellipsis}
+.console .now-loop option{background:#18181c}
+.console .now-loop button{color:var(--edition);min-width:44px}
+.playlist .steps{display:flex;flex-wrap:wrap;gap:4px;padding-top:8px}
+.playlist .steps button{overflow-wrap:anywhere;white-space:normal;color:var(--edition);font-size:13px;max-width:100%}
+.playlist input{box-sizing:border-box;width:100%;margin-bottom:10px}
+.playlist .primary{width:100%}
+.console .sky details{padding:10px 0;border-bottom:1px solid #fff1}
+.console .sky summary{padding:8px;cursor:pointer}
+.console .sky .study-row button:first-child{text-align:left;overflow-wrap:anywhere}
+.console .sky .study-row button[aria-pressed=true]{color:var(--edition)}
+@media(orientation:landscape) and (max-height:600px){
+ .console .now-loop{position:absolute;z-index:5;left:8px;top:15%;max-width:28%;background:#101015ef}
+ .console .sun-panel:has(.now-loop) .world{display:none}
 }
