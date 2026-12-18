@@ -29,14 +29,13 @@ import {renderFilm} from './film';
 import {previewPCM,renderMaster,MASTER_PRESETS,type MasterSettings} from './mastering';
 import {WorkPanel} from './WorkPanel';
 import {presetFragment,readPreset,normalizeStudy,type Study} from './collection';
-import {ALL as MORPHS,loadTone,normalizeMorph,type Morph} from './morph';
+import {ALL as MORPHS,stageOrder,variants,loadTone,normalizeMorph,type Morph} from './morph';
 import {PianoMidi} from './midi';
 import {choosePianoPorts,decodePianoMessage,pressPedal,releasePedal,stepPedal,PEDAL_LEG_SECONDS,type PedalGesture,type UsbPorts} from './usbPiano';
 import {NativeMorph} from './nativeMorph';
 import './style.css';
 import './orizon.css';
 import './console.css';
-const intentions=['Intimité','Immensité','Incandescence','Profondeur','Élévation','Rebond','Contemplation','Fragilité','Mémoire','Transe','Chant','Tension'];
 const STORAGE='pianorizon-morph-v2';
 function load(){let raw:Record<string,unknown>={};try{raw=JSON.parse(localStorage.getItem(STORAGE)||'{}')||{};}catch{}return Object.fromEntries(MORPHS.map(m=>[m.id,loadTone(m,raw[m.id])]));}
 const initialPreset=readPreset(location.hash);
@@ -69,6 +68,10 @@ function App(){
  const [reference,setReference]=useState<Morph|null>(null);
  const [undoTone,setUndoTone]=useState<Morph|null>(null);
  const world=index>=12?12:0;
+ const stageIds=stageOrder(world);
+ const stagePosition=stageIds.indexOf(index);
+ const count=stageIds.length;
+ const stepOrizon=(dir:number)=>chooseBase(stageIds[stagePosition<0?(dir>0?0:count-1):(stagePosition+dir+count)%count]);
  const [account,setAccount]=useState(readAccount);
  const [intro,setIntro]=useState(!initialPreset&&!account.direct);
  const [first,firstVisit]=useState(!readLocal('welcomed'));
@@ -414,14 +417,14 @@ function App(){
  </section>}
  <div className="sun-panel">
  <div className="stage sculpture-stage" ref={stage}>
- <Crown index={index%12} mix={mix} select={n=>chooseBase(world+n)} change={manual} edit={modify} immerse={()=>setImmersive(v=>!v)} disabled={busy||intro||view!=='play'} wake={wake}/>
+ <Crown index={stagePosition} count={count} step={stepOrizon} mix={mix} select={n=>chooseBase(stageIds[n])} change={manual} edit={modify} immerse={()=>setImmersive(v=>!v)} disabled={busy||intro||view!=='play'} wake={wake}/>
  <button className="world" disabled={busy} onClick={()=>{if(demo){dry(false);chooseBase(world?0:12)}else setIntro(true)}}>{world?'PATINE':'PRISME'}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
  <output className="mix-value">{Math.round((original?0:playArt?.mix??mix)*100)} %</output>
  </div>
  <div className="sun-title">
- <button aria-label="Orizon précédent" disabled={busy} onClick={()=>chooseBase(world+(index+11)%12)}>‹</button>
- <button className="sound-name" disabled={busy} onClick={()=>navigate('library')}><small>{custom?'MA CRÉATION':art.edition+' / 12'}</small><strong>{displayName}<sup>•°</sup></strong></button>
- <button aria-label="Orizon suivant" disabled={busy} onClick={()=>chooseBase(world+(index+1)%12)}>›</button>
+ <button aria-label="Orizon précédent" disabled={busy} onClick={()=>stepOrizon(-1)}>‹</button>
+ <button className="sound-name" disabled={busy} onClick={()=>navigate('library')}><small>{custom?'MA CRÉATION':stagePosition<0?'VARIANTE':(stagePosition+1)+' / '+count}</small><strong>{displayName}<sup>•°</sup></strong></button>
+ <button aria-label="Orizon suivant" disabled={busy} onClick={()=>stepOrizon(1)}>›</button>
  </div>
  <p className="sound-story">{visibleProfile.description}</p>
  {air===4&&awake&&<div className="now-loop">
@@ -544,7 +547,10 @@ function App(){
  {saved.map((x,i)=><div className="study-row" key={x.name}><button onClick={()=>setLayout(panel(x.layout))}>{x.name}</button><button aria-label={'Supprimer '+x.name} onClick={()=>{if(confirm('Supprimer cette disposition ?'))setSaved(saved.filter((_,j)=>i!==j))}}>×</button></div>)}
  <div className="pins">{widgets.air}{widgets.pedal}</div>
  <button className="primary" onClick={()=>navigate('play')}>Retrouver mon piano</button></>}
- {view==='library'&&<><div className="collection-intro"><span>LA COLLECTION</span><h3>{world?"PATINE":"PRISME"} · 12 O•°</h3><p>Choisissez une couleur sonore à explorer au piano.</p></div><div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>Math.floor(i/12)===world/12&&<button key={m.id} aria-pressed={!custom&&i===index} className={!custom&&i===index?"selected":""} disabled={busy} onClick={e=>{if(chooseBase(i)){navigate('play');}}} style={{"--swatch":ATELIER[i].color} as React.CSSProperties}><span className="living-orb" style={{"--orb":ATELIER[i].color} as React.CSSProperties}/><span className="edition-number">O•° {ATELIER[i].edition}</span><strong>{m.name}</strong><small>{intentions[i]??ATELIER[i].material}</small></button>)}</div> {studies.length>0&&<details open className="atelier-details"><summary>Mes créations <span>{studies.length}</span></summary><div className="editor">{studies.map(s=><div key={s.id} className="study-row"><button disabled={busy} onClick={()=>recallStudy(s)}>{s.name}</button><button aria-label={"Supprimer "+s.name} onClick={()=>confirm("Supprimer "+s.name+" ?")&&setStudies(prev=>prev.filter(x=>x.id!==s.id))}>×</button></div>)}</div></details>}
+ {view==='library'&&<><div className="collection-intro"><span>LA COLLECTION</span><h3>{world?"PATINE":"PRISME"} · {count} O•°</h3><p>Choisissez une couleur sonore à explorer au piano.</p></div><div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>stageIds.includes(i)&&<button key={m.id} aria-pressed={!custom&&i===index} className={!custom&&i===index?"selected":""} disabled={busy} onClick={e=>{if(chooseBase(i)){navigate('play');}}} style={{"--swatch":ATELIER[i].color} as React.CSSProperties}><span className="living-orb" style={{"--orb":ATELIER[i].color} as React.CSSProperties}/><span className="edition-number">O•° {stageIds.indexOf(i)+1}</span><strong>{m.name}</strong><small>{m.description}</small></button>)}</div>
+ {!!world&&<details className="atelier-details" open={stagePosition<0}><summary>Variantes de Patine · {variants.size}</summary>
+ <div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>variants.has(m.id)&&<button key={m.id} disabled={busy} aria-pressed={i===index} onClick={()=>{if(chooseBase(i))navigate('play')}}><strong>{m.name}</strong><small>{m.description}</small></button>)}</div></details>}
+ {studies.length>0&&<details open className="atelier-details"><summary>Mes créations <span>{studies.length}</span></summary><div className="editor">{studies.map(s=><div key={s.id} className="study-row"><button disabled={busy} onClick={()=>recallStudy(s)}>{s.name}</button><button aria-label={"Supprimer "+s.name} onClick={()=>confirm("Supprimer "+s.name+" ?")&&setStudies(prev=>prev.filter(x=>x.id!==s.id))}>×</button></div>)}</div></details>}
  <h3>Épingler sur Mon Piano</h3><div className="pins">{pinList.map(x=><button key={x.id} aria-pressed={layout.pins.includes(x.id)} onClick={()=>setLayout({...layout,pins:toggle(layout.pins,x.id),show:[...new Set([...layout.show,'pins' as Tool])]})}>{x.name}</button>)}</div></>}
  <div hidden={view!=='lab'}>
  <details className="atelier-details"><summary>Réso•° · {['Figé','Vivant','Évolutif'][mode]}</summary>

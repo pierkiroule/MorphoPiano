@@ -123,3 +123,9 @@ export const PATINE:Morph[]=patine.map(([name,description,voice,color,brightness
 }));
 CATALOG.push(...PATINE);
 export const ALL=[...INSTRUMENTS,...PATINE];
+
+// Preserve storage and MIDI indices across editions. Only the stage order changes.
+export const variants=new Set(['pat1','pat2','pat4']);
+export function stageOrder(world:number){
+ return ALL.map((_,i)=>i).filter(i=>i>=world&&i<world+12&&!variants.has(ALL[i].id));
+}

@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {clampMix,rotation,sector,waveform} from './consoleMath';
 import type {PCM} from './edition';
 type Gesture={x:number;y:number;angle:number;ring:boolean;value:number;height:number;axis:string;id:number};
-export function Crown({index,mix,select,change,edit,immerse,wake,disabled}:{index:number;mix:number;select:(n:number)=>void;change:(n:number)=>void;edit:()=>void;immerse:()=>void;wake:()=>void;disabled:boolean}){
+export function Crown({index,count,step,mix,select,change,edit,immerse,wake,disabled}:{index:number;count:number;step:(d:number)=>void;mix:number;select:(n:number)=>void;change:(n:number)=>void;edit:()=>void;immerse:()=>void;wake:()=>void;disabled:boolean}){
  const drag=useRef<Gesture|null>(null),timer=useRef(0),last=useRef(-Infinity);
  function cancel(){clearTimeout(timer.current);drag.current=null}
  useEffect(()=>cancel,[]);
@@ -37,14 +37,14 @@ export function Crown({index,mix,select,change,edit,immerse,wake,disabled}:{inde
  onPointerUp={e=>{
   const d=drag.current;if(!d||d.id!==e.pointerId)return;cancel();if(disabled)return;
   const dx=geometry(e).x-d.x;
-  if(d.axis==='x'&&Math.abs(dx)>36)select((index+(dx<0?1:11))%12);
+  if(d.axis==='x'&&Math.abs(dx)>36)step(dx<0?1:-1);
   if(d.axis)return;
-  if(d.ring){select(sector(d.angle));return}
+  if(d.ring){select(sector(d.angle,count));return}
   const now=performance.now();if(now-last.current<330){immerse();last.current=-Infinity}else last.current=now
  }}>
  <svg viewBox="0 0 200 200" aria-hidden="true">
  <circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" strokeOpacity=".17" strokeWidth=".5"/>
- {Array.from({length:60},(_,i)=><g key={i} transform={'rotate('+i*6+' 100 100)'}>
+ {Array.from({length:count*5},(_,i)=><g key={i} transform={'rotate('+i*72/count+' 100 100)'}>
  <path d={i%5?'M100 18v2':'M100 14v8'} stroke="currentColor" opacity={i%5?.28:.9} strokeWidth={i%5?.6:1}/>
  {i===index*5&&<circle cx="100" cy="18" r="3" fill="currentColor" className="bead"/>}</g>)}
  <circle cx="100" cy="100" r="74" pathLength="100" strokeDasharray={mix*100+' 100'} strokeWidth="1.2" stroke="currentColor" opacity=".65" fill="none" transform="rotate(-90 100 100)"/>

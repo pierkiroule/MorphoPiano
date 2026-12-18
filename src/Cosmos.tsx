@@ -1,3 +1,4 @@
+import {stageOrder,variants} from './morph';
 import React,{useEffect,useRef,useState} from 'react';
 import {discoverInputs} from './edition';
 import {choosePianoAudio} from './usbPiano';
@@ -50,7 +51,7 @@ export function Cosmos({explore,ready,name,scan,status,choose,close,current,worl
  {premium&&favorite>=0&&<button className="quick-sound" onClick={()=>choose(favorite)}>☆　{ALL[favorite].name} · {favorite>=12?'Patine':'Prisme'}</button>}
  <h3>Choisissez votre cosmOrizon</h3>
  <div className="cosmos-pair">{['PRISME','PATINE'].map((title,i)=><button key={title} aria-pressed={i*12===world} onClick={()=>i*12===world?close():choose(i*12)}>
- <Orb warm={!!i}/><b>{title}•°</b><small>{i?'Trois pianos à queue, du feutre aux fractures numériques.':'Pianos, cordes et orgues en dialogue.'}</small><span>12 O•°</span></button>)}</div>
+ <Orb warm={!!i}/><b>{title}•°</b><small>{i?'Trois pianos à queue, du feutre aux fractures numériques.':'Pianos, cordes et orgues en dialogue.'}</small><span>{stageOrder(i*12).length} O•°</span></button>)}</div>
  <button className="equipment" onClick={()=>go('usb')}>Pour jouer · Piano USB-MIDI · Audio USB pour l’export　›</button>
  </>:page==='account'?<>
  <h2 tabIndex={-1} id="home-name">Mon compte<sup>•°</sup></h2>
@@ -58,13 +59,13 @@ export function Cosmos({explore,ready,name,scan,status,choose,close,current,worl
  <div className="plan-options" role="group" aria-label="Formule simulée">
  {(['free','premium'] as const).map(plan=><button key={plan} aria-pressed={account.plan===plan} onClick={()=>change({plan})}>
  <b>{plan==='free'?'Freemium':'Premium'}</b>
- <small>{plan==='free'?'Les 24 O•°, le Labo et les exports.':'Tous les outils et un raccourci vers votre O•° favori.'}</small>
+ <small>{plan==='free'?'Les deux collections, leurs variantes, le Labo et les exports.':'Tous les outils et un raccourci vers votre O•° favori.'}</small>
  <span>{plan===account.plan?'✓ Formule active':plan==='free'?'Revenir à Freemium':'Simuler Premium'}</span>
  </button>)}</div>
  <div className="home-prefs">
  {premium&&<label>O•° épinglé à l’accueil
  <select value={favorite<0?'':account.favorite} onChange={e=>change({favorite:e.target.value})}><option value="">Aucun</option>
- {['PRISME','PATINE'].map((x,i)=><optgroup key={x} label={x}>{ALL.slice(i*12,i*12+12).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}</select></label>}
+ {['PRISME','PATINE'].map((x,i)=><optgroup key={x} label={x}>{ALL.slice(i*12,i*12+12).map(m=><option key={m.id} value={m.id}>{m.name}{variants.has(m.id)?' · variante':''}</option>)}</optgroup>)}</select></label>}
  <label><input type="checkbox" checked={account.direct} onChange={e=>change({direct:e.target.checked})}/> Ouvrir directement mon piano au démarrage</label>
  <small>Le logo pianOrizon ramène à l’accueil. Changer de formule conserve vos prises et vos réglages dans ce navigateur.</small>
  </div>

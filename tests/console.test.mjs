@@ -17,3 +17,16 @@ test('loop queue dependencies are initialized on first render',async()=>{
  const dependency=code.indexOf('[busy,air,chopping,view]');
  if(dependency!==-1)assert.ok(declaration>=0&&declaration<dependency,'chopping read before initialization');
 });
+import {ALL,stageOrder,variants} from '../src/morph.ts';
+test('stage ring preserves stored ids and skips alternate colours',()=>{
+ const ids=[...stageOrder(0),...stageOrder(12)];
+ assert.equal(ids.length,21);
+ assert.deepEqual(ALL.filter((_,i)=>!ids.includes(i)).map(m=>m.name),['Ivoire','Acajou','Polaroïd']);
+ for(const world of [0,12]){
+  const list=stageOrder(world);
+  list.forEach((id,i)=>{
+   assert.equal(sector(i*2*Math.PI/list.length-Math.PI/2,list.length),i);
+   assert.ok(!variants.has(ALL[id].id));
+  });
+ }
+});
