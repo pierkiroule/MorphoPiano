@@ -394,7 +394,7 @@ function App(){
  <Chopper key={soundId} id={soundId} c={padAudio} b={clipBuffer} name={sounds.find(x=>x.id===soundId)?.name??'Boucle'} leave={()=>setChopping(false)}
  useLoop={async file=>{const ok=await selectSound('',file);if(ok){setChopping(false);navigate('play');}return ok;}}/>
  {audioError&&<p role="alert">{audioError}</p>}</>}
- {view==='loop'&&padAudio&&<Looper ref={loop} c={padAudio} s={session} ready={ready} transfer={async file=>{
+ {view==='loop'&&padAudio&&<Looper send={d=>midi.current?.send(d)} ref={loop} c={padAudio} s={session} ready={ready} transfer={async file=>{
   const ok=await selectSound('',file);
   if(ok){setAirLevel(.72);setWorkMessage('Boucle dans Mes sons · joue une note pour démarrer.');navigate('play')}
   return ok;

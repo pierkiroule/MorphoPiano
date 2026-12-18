@@ -33,3 +33,32 @@ test('three distinct banks of eight playable sounds',()=>{
  }
  assert.equal(samples.size,24)
 });
+import {PianoLayers} from '../src/looper.ts';
+test('all piano keys free by default, drum ownership ends at loop close',()=>{
+ const s=new LoopSet();
+ for(let n=21;n<=108;n++)assert.equal(s.route(n,true),false);
+ s.drums=true;s.arm(0);assert.ok(s.route(60,true));s.hit(.1,0,85,buf);
+ assert.equal(s.route(61,true),false);s.note(.2,61,75);
+ s.close(2);assert.equal(s.tracks[0].length,1);assert.equal(s.drums,false);
+ assert.equal(s.route(60,false),true);
+ assert.equal(s.route(60,true),false);
+ s.drums=true;assert.equal(s.route(60,false),false);
+});
+test('piano overdubs keep pedal duration, route separately, stay out of WAV',()=>{
+ const s=new LoopSet(),sent=[],engine=new PianoLayers(d=>sent.push(d));
+ s.drums=true;s.arm(0);s.hit(.1,0,100,buf);s.close(2);
+ const drums=mixTracks(s,50);
+ s.arm(3);s.note(3.25,60,90);s.damper(3.4,true);s.note(3.5,60,0);s.damper(4,false);s.close(5);
+ assert.equal(s.tracks[1][0].duration,.75);
+ engine.add(s,1,5);engine.tick(s,5.25);
+ assert.deepEqual(sent.at(-1),[158,60,72]);engine.tick(s,6);
+ assert.deepEqual(sent.at(-1),[142,60,0]);
+ engine.tick(s,7.25);engine.stop();assert.deepEqual(sent.at(-1),[142,60,0]);
+ assert.deepEqual(mixTracks(s,50),drums);
+});
+test('piano can establish the first loop and stop safely with fingers down',()=>{
+ const s=new LoopSet();s.arm(0);s.note(.5,64,80);s.close(2);
+ assert.equal(s.tracks[0][0].duration,1.5);
+ assert.equal(s.hasDrums,false);assert.equal(s.selected,1);
+ s.drums=true;s.arm(2);s.cancel();assert.equal(s.drums,false);
+});

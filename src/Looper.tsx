@@ -1,5 +1,5 @@
 import React,{useEffect,useImperativeHandle,useRef,useState} from 'react';
-import {LoopSet,drum,names,banks,keys,limit,mixTracks,renderTrack} from './looper';
+import {PianoLayers,isNote,LoopSet,drum,names,banks,keys,limit,mixTracks,renderTrack} from './looper';
 import {download,wav24} from './edition';
 import type {PianoEvent} from './usbPiano';
 import './looper.css';
@@ -8,9 +8,10 @@ export class Session extends LoopSet{
  samples=new Map<number,{name:string;audio:AudioBuffer}>();
 }
 export type LoopHandle={midi:(e:PianoEvent)=>boolean;stop:()=>void};
-type Props={s:Session;c:AudioContext;transfer:(f:File)=>Promise<boolean>;ready:boolean};
+type Props={send:(d:number[])=>unknown;s:Session;c:AudioContext;transfer:(f:File)=>Promise<boolean>;ready:boolean};
 const tones=['#efc084','#81d6cd','#cba5ed'];
-export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,transfer,ready},ref){
+export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,transfer,ready,send},ref){
+ const [layers]=useState(()=>new PianoLayers(send));
  const [,refresh]=useState(0),[message,tell]=useState(''),[loading,lock]=useState(false);
  const playheads=useRef(new Map<number,{node:AudioBufferSourceNode;gain:GainNode}>());
  const oneShots=useRef(new Set<AudioBufferSourceNode>()),pedal=useRef(false),input=useRef<HTMLInputElement>(null);
@@ -30,11 +31,13 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
   if(track)track.gain.gain.setTargetAtTime(s.muted[i]?0:s.volume[i],c.currentTime,.007);
  }
  function remove(i:number){
+  layers.remove(i,s.tracks[i]);
   const track=playheads.current.get(i);
   if(track){track.node.stop();track.gain.disconnect();playheads.current.delete(i)}
  }
  function play(i:number){
   remove(i);if(!s.tracks[i].length||!s.period)return;
+  if(s.tracks[i].some(isNote)){layers.add(s,i,c.currentTime);layers.tick(s,c.currentTime);return}
   const data=renderTrack(s.tracks[i],s.period,c.sampleRate);
   const buffer=c.createBuffer(2,data[0].length,c.sampleRate);
   data.forEach((a,k)=>buffer.getChannelData(k).set(a));
@@ -44,7 +47,7 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
   playheads.current.set(i,{node,gain:g});
  }
  function stop(){
-  s.stop();[0,1,2].forEach(remove);
+  layers.stop();s.stop();[0,1,2].forEach(remove);
   oneShots.current.forEach(n=>n.stop());oneShots.current.clear();
   pedal.current=false;change();
  }
@@ -56,6 +59,7 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
  }
  function press(){
   if(loading)return;
+  if(!s.drums&&!ready&&!s.active&&!s.tracks[s.selected].length){tell('Connecte ton piano MIDI ou choisis Drums.');return}
   if(s.active)return finish();
   if(s.tracks[s.selected].length){
    if(s.running)stop();else{s.running=true;s.origin=c.currentTime;[0,1,2].forEach(play);change()}
@@ -77,14 +81,19 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
  }
  useImperativeHandle(ref,()=>({stop,midi(e){
   if(e.kind==='middle'){if(e.down&&!pedal.current)press();pedal.current=e.down;return true}
+  if(e.kind==='sustain')s.damper(c.currentTime,e.down);
   if(e.kind==='on'||e.kind==='off'){
-   const i=keys.indexOf(e.note);if(i<0)return false;
-   if(e.kind==='on')strike(i,e.velocity);
-   return true;
+   if(s.route(e.note,e.kind==='on')){
+    if(e.kind==='on')strike(keys.indexOf(e.note),e.velocity);
+    return true;
+   }
+   s.note(c.currentTime,e.note,e.kind==='on'?e.velocity:0);
+   if(s.active&&e.kind==='on')change();
   }
   return false;
  }}));
  useEffect(()=>{
+  const timer=window.setInterval(()=>layers.tick(s,c.currentTime),6);
   let frame=0;
   const draw=()=>{
    const t=c.currentTime;
@@ -93,7 +102,7 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
    dial.current?.setAttribute('transform','rotate('+(360*pos/(s.period||limit))+' 110 110)');
    if(clock.current)clock.current.textContent=(s.period||pos).toFixed(1)+' s';
    frame=requestAnimationFrame(draw);
-  };draw();return()=>{cancelAnimationFrame(frame);stop()};
+  };draw();return()=>{clearInterval(timer);cancelAnimationFrame(frame);stop();s.padKeys.clear();s.sustain=false};
  },[]);
  async function load(file:File){
   const k=s.bank*8+s.pad;lock(true);
@@ -114,6 +123,10 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
   }catch(e){tell(String(e))}finally{lock(false)}
  }
  return <div className="loops">
+ <div className="loop-banks" style={{gridTemplateColumns:'1fr 1fr'}}>
+ <button disabled={loading||s.active} aria-pressed={!s.drums} onClick={()=>{s.drums=false;tell('');change()}}>Piano · 88 touches</button>
+ <button disabled={loading||s.active} aria-pressed={s.drums} onClick={()=>{s.drums=true;tell('');change()}}>Drums · 8 pads</button>
+ </div>
  <div className="loop-top"><div className="loop-orb">
  <svg viewBox="0 0 220 220" aria-hidden="true">
  {s.tracks.map((a,i)=>{
@@ -130,26 +143,26 @@ export const Looper=React.forwardRef<LoopHandle,Props>(function Looper({s,c,tran
  {s.active?'■ Poser':s.tracks[s.selected].length?s.running?'Pause':'Écouter':'● Piste '+(s.selected+1)}<output ref={clock}/></button>
  </div>
  <div>{s.tracks.map((a,i)=><div className="loop-row" key={i} style={{'--track':tones[i]} as React.CSSProperties}>
- <button disabled={s.active||loading} aria-pressed={s.selected===i} onClick={()=>{s.selected=i;change()}}>Piste {i+1} · {a.length||'libre'}</button>
+ <button disabled={s.active||loading} aria-pressed={s.selected===i} onClick={()=>{s.selected=i;change()}}>{i+1} · {a.length?isNote(a[0])?'Piano':'Drums':'Libre'}</button>
  <button disabled={!a.length} aria-label={'Muet piste '+(i+1)} aria-pressed={s.muted[i]} onClick={()=>{s.muted[i]=!s.muted[i];gain(i);change()}}>{s.muted[i]?'Muet':'Son'}</button></div>)}
- {s.active?<button onClick={()=>{s.start=null;s.pending=[];if(!s.period)stop();tell('Prise annulée.');change()}}>Annuler</button>:<button disabled={loading||!s.period} onClick={()=>{if(s.running)stop();else{s.origin=c.currentTime;s.running=true;[0,1,2].forEach(play);change()}}}>{s.running?'Arrêter':'Relire'}</button>}
+ {s.active?<button onClick={()=>{s.cancel();if(!s.period)stop();tell('Prise annulée.');change()}}>Annuler</button>:<button disabled={loading||!s.period} onClick={()=>{if(s.running)stop();else{s.origin=c.currentTime;s.running=true;[0,1,2].forEach(play);change()}}}>{s.running?'Arrêter':'Relire'}</button>}
  </div></div>
  <p>{!s.active&&s.tracks[s.selected].length?'Sélectionne une piste libre pour ajouter une couche.':s.active?(s.period?'Une révolution complète ou appuie pour poser.':'Joue, puis appuie pour poser la boucle · 30 s max.'):(ready?'Pédale centrale ou bouton central':'Bouton central')} {!s.active&&!s.tracks[s.selected].length&&'· Démarre puis pose ta boucle.'}</p>
- <div className="loop-banks">{banks.map((b,i)=><button key={b} disabled={loading} aria-pressed={s.bank===i} onClick={()=>{s.bank=i;change()}}>{b}</button>)}</div>
+ {s.drums?<><div className="loop-banks">{banks.map((b,i)=><button key={b} disabled={loading} aria-pressed={s.bank===i} onClick={()=>{s.bank=i;change()}}>{b}</button>)}</div>
  <div className="loop-pads">{keys.map((n,i)=><button key={n} ref={el=>{pads.current[i]=el}} disabled={loading} aria-pressed={i===s.pad} onPointerDown={e=>{if(e.button===0)strike(i,100)}} onClick={e=>{if(e.detail===0)strike(i,100)}}><small>{['Do','Ré','Mi','Fa','Sol','La','Si','Do ↑'][i]}</small><span>{sample(i).name}</span></button>)}</div>
- <small>8 touches blanches depuis le do central. Le reste du clavier joue le piano en direct, hors boucle.</small>
+ <small>8 touches blanches depuis le do central. Les autres touches restent jouables. Une fois la rythmique posée, le clavier entier revient au piano.</small></>:<small>Tout le clavier est libre. Les pistes piano enregistrent les notes MIDI et les tenues. Relecture sur le piano en CFX.</small>}
  <p role="status">{message}</p>
  <div className="work-actions">
- <button disabled={loading||s.active} onClick={()=>input.current?.click()}>WAV → pad {s.pad+1}</button>
- <input hidden type="file" accept=".wav,audio/wav" ref={input} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/>
- <button className="primary" disabled={!s.period||s.active||loading} onClick={()=>void save(true)}>Vers Ambiance</button>
+ {s.drums&&<><button disabled={loading||s.active} onClick={()=>input.current?.click()}>WAV → pad {s.pad+1}</button>
+ <input hidden type="file" accept=".wav,audio/wav" ref={input} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/></>}
+ {s.hasDrums&&<button className="primary" disabled={!s.period||s.active||loading} onClick={()=>void save(true)}>Drums → Ambiance</button>}
  </div>
  <details><summary>Mixage et export WAV</summary>
  {s.tracks.map((a,i)=><label key={i}>Piste {i+1}<input type="range" min="0" max="1" step=".01" value={s.volume[i]} onChange={e=>{s.volume[i]=+e.target.value;gain(i);change()}}/></label>)}
  <div className="work-actions">
- <button disabled={s.active||loading||!s.period} onClick={()=>void save(false)}>Exporter WAV</button>
+ <button disabled={s.active||loading||!s.hasDrums} onClick={()=>void save(false)}>WAV des drums</button>
  <button disabled={s.active||loading||!s.tracks[s.selected].length} onClick={()=>{if(confirm('Effacer la piste '+(s.selected+1)+' ?')){remove(s.selected);s.clear(s.selected);change()}}}>Effacer la piste {s.selected+1}</button>
- <button disabled={s.active||loading} onClick={()=>{s.samples.delete(s.bank*8+s.pad);change()}}>Restaurer le pad</button></div>
- <small>Les pistes et pads restent en mémoire jusqu’au rechargement. Vers Ambiance conserve le mix dans Mes sons.</small></details>
+ {s.drums&&<button disabled={s.active||loading} onClick={()=>{s.samples.delete(s.bank*8+s.pad);change()}}>Restaurer le pad</button>}</div>
+ <small>Les pistes et pads restent en mémoire jusqu’au rechargement. Seules les percussions sont rendues en WAV et transférées dans Mes sons.</small></details>
  </div>
 });

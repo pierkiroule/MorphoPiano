@@ -3,8 +3,39 @@ export const names=['Kick','Caisse','Charleston','Ouvert','Clap','Tom','Bois','S
 export const banks=['Feutre','Électro','Organique'];
 export const limit=30;
 export type Hit={time:number;pad:number;velocity:number;buffer:AudioBuffer};
+export type Note={time:number;note:number;velocity:number;duration:number};
+export type Part=Hit|Note;
+export const isNote=(x:Part):x is Note=>'note' in x;
 export class LoopSet{
- tracks:Hit[][]=[[],[],[]];
+ drums=false;
+ padKeys=new Set<number>();
+ route(note:number,down:boolean){
+  if(!down)return this.padKeys.delete(note);
+  this.padKeys.delete(note);
+  if(!this.drums||!keys.includes(note))return false;
+  this.padKeys.add(note);return true;
+ }
+ private sounding=new Map<number,{part:Note;at:number;released:boolean}>();
+ sustain=false;
+ note(t:number,n:number,v:number){
+  const prev=this.sounding.get(n);
+  if(prev){
+   if(!v&&this.sustain){prev.released=true;return}
+   prev.part.duration=Math.max(.015,t-prev.at);
+   this.sounding.delete(n);
+  }
+  if(!v||this.drums||this.start===null||t-this.start>=(this.period||limit)||this.pending.length>=512)return;
+  const part={note:n,velocity:v,time:this.period?this.phase(t):t-this.start,duration:0};
+  this.sounding.set(n,{part,at:t,released:false});this.pending.push(part);
+ }
+ damper(t:number,on:boolean){
+  this.sustain=on;
+  if(!on)for(const [n,x] of this.sounding)if(x.released)this.note(t,n,0);
+ }
+ cancel(){this.pending=[];this.start=null;this.sounding.clear();this.drums=false}
+ get hasDrums(){return this.tracks.some(a=>a.some(x=>!isNote(x)))}
+
+ tracks:Part[][]=[[],[],[]];
  muted=[false,false,false];
  volume=[.8,.8,.8];
  selected=0;
@@ -12,7 +43,7 @@ export class LoopSet{
  origin=0;
  running=false;
  start:number|null=null;
- pending:Hit[]=[];
+ pending:Part[]=[];
  get active(){return this.start!==null}
  phase(t:number){return this.period?((t-this.origin)%this.period+this.period)%this.period:0}
  arm(t:number){
@@ -29,6 +60,9 @@ export class LoopSet{
   if(this.start===null)return false;
   const duration=Math.min(limit,t-this.start);
   if(!this.period&&duration<.35)return false;
+  for(const x of this.sounding.values())x.part.duration=Math.max(.015,this.start+duration-x.at);
+  this.sounding.clear();
+  this.drums=false;
   this.start=null;
   if(!this.pending.length){if(!this.period)this.running=false;return false}
   if(!this.period){this.period=duration;this.origin=t}
@@ -38,7 +72,7 @@ export class LoopSet{
   if(next>=0)this.selected=next;
   return true;
  }
- stop(){this.start=null;this.pending=[];this.running=false}
+ stop(){this.cancel();this.running=false}
  clear(i:number){
   this.tracks[i]=[];this.muted[i]=false;this.selected=i;
   if(!this.tracks.some(a=>a.length)){this.stop();this.period=0}
@@ -69,10 +103,11 @@ export function drum(bank:number,pad:number,rate:number){
  return a;
 }
 // Fold the end of each one-shot onto the start of the same bar.
-export function renderTrack(events:Hit[],period:number,rate:number){
+export function renderTrack(events:Part[],period:number,rate:number){
  const frames=Math.max(1,Math.round(period*rate));
  const channels=[new Float32Array(frames),new Float32Array(frames)];
  for(const e of events){
+  if(isNote(e))continue;
   const at=Math.round(e.time*rate);
   channels.forEach((out,k)=>{
    const data=e.buffer.getChannelData(Math.min(k,e.buffer.numberOfChannels-1));
@@ -96,4 +131,48 @@ export function mixTracks(set:LoopSet,rate:number){
  const gain=Math.min(1,.9/peak);
  for(const a of channels)for(let i=0;i<frames;i++)a[i]*=gain;
  return {frames,channels,rate,peak:peak*gain};
+}
+
+// Channel 15 is independent of both live O banks and the transmitting keyboard.
+export class PianoLayers{
+ private send:(d:number[])=>unknown;
+ private current=new Map<number,{i:number;end:number}>();
+ private next=new Map<Note,number>();
+ constructor(send:(d:number[])=>unknown){this.send=send}
+ private release(n:number){this.send([142,n,0]);this.current.delete(n)}
+ remove(i:number,parts:Part[]){
+  for(const [n,a] of this.current)if(a.i===i)this.release(n);
+  for(const x of parts)if(isNote(x))this.next.delete(x);
+ }
+ stop(){
+  for(const n of this.current.keys())this.release(n);
+  this.next.clear();
+ }
+ add(s:LoopSet,i:number,t:number){
+  const notes=s.tracks[i].filter(isNote);
+  if(!notes.length||!s.period)return;
+  if(!this.next.size){
+   for(const msg of [[190,64,0],[190,0,108],[190,32,0],[206,0],[190,7,95],[190,11,110],[190,10,64],[190,91,28]])this.send(msg);
+  }
+  for(const x of notes){
+   const first=s.origin+x.time;
+   const due=first+Math.ceil((t-first-.015)/s.period)*s.period;
+   this.next.set(x,due);
+  }
+ }
+ tick(s:LoopSet,t:number){
+  for(const [n,a] of this.current)if(a.end<=t||s.muted[a.i]||!s.volume[a.i])this.release(n);
+  if(!s.running||!s.period||!this.next.size)return;
+  s.tracks.forEach((parts,i)=>{
+   for(const x of parts){
+    if(!isNote(x))continue;
+    const due=this.next.get(x);if(due===undefined||due>t)continue;
+    this.next.set(x,due+(1+Math.floor((t-due)/s.period))*s.period);
+    if(s.muted[i]||!s.volume[i]||t-due>.1)continue;
+    if(this.current.has(x.note))this.release(x.note);
+    this.send([158,x.note,Math.max(1,Math.round(x.velocity*s.volume[i]))]);
+    this.current.set(x.note,{i,end:due+Math.min(s.period,x.duration)});
+   }
+  });
+ }
 }
