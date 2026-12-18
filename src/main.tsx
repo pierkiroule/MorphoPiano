@@ -1,3 +1,4 @@
+import {stereoCheck} from './stereoCheck';
 import {balanceKey,measuredTrim,rms} from './equilibre';
 import {discoverInputs} from './edition';
 import {reliefInputs} from './usbPiano';
@@ -84,6 +85,13 @@ function App(){
  const [audioSlot,setAudioSlot]=useState<HTMLDivElement|null>(null);
  const [connectAll,requestAudio]=useState(false);
  const [audioLive,setAudioLive]=useState(false);
+ const [midiFX,setMidiFX]=useState(()=>{try{return localStorage.getItem('po-midi-fx')!=='off'}catch{return true}});
+ const [audioFX,setAudioFX]=useState(false);
+ function toggleMidi(){
+  try{localStorage.setItem('po-midi-fx',midiFX?'off':'on')}catch{}
+  setMidiFX(!midiFX);
+ }
+
  function connectPiano(){
   setView('play');requestAudio(true);
   if(!native.current)void scan();
@@ -137,7 +145,7 @@ function App(){
  const [before,compare]=useState<Morph|null>(null);
  const memoryKey='po-reso-v1:'+JSON.stringify([variant.id,custom?.name,variant.voice,variant.voice2,variant.color]);
  
- const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),air,autoAir,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(airLevel>1?MAX_AIR:1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[mode,comparing,index,before,variant,air,autoAir,wear,reactivity,second,seed,airLevel,soundId]);
+ const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),midiOff:!midiFX,audioFX:audioLive&&audioFX,air,autoAir,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(airLevel>1?MAX_AIR:1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[midiFX,audioLive,audioFX,mode,comparing,index,before,variant,air,autoAir,wear,reactivity,second,seed,airLevel,soundId]);
  const art=ATELIER[playArt?.index??index],visibleProfile=playArt?.morph??profile,displayName=playArt?playArt.morph.name:(variant.name),themeColor=orizonColor(visibleProfile,playArt?.index??index);
  const native=useRef<NativeMorph|null>(null),midi=useRef<PianoMidi|null>(null),stage=useRef<HTMLDivElement>(null),dance=useRef<Sunset|null>(null),pulse=useRef<Pulse>(calm()),take=useRef<Take|null>(null),takeTimer=useRef<number>(0),replaceId=useRef<string|null>(null),workRef=useRef(work),transport=useRef<AbortController|null>(null),playArtRef=useRef<{morph:Morph;mix:number;index:number}|null>(null),master=useRef<{piano?:PCM;raw:PCM;pcm:PCM|null;work:Work}|null>(null),sustainDown=useRef(false),pedalDown=useRef(false),generation=useRef(0),state=useRef({profile,mix,index,oscillate,period}),pedalGesture=useRef<PedalGesture|null>(null),gestureTick=useRef(0),held=useRef(new Set<number>());
  const armed=useRef(false);const connecting=useRef(false),autoConnect=useRef(true),midiSeenRef=useRef(false),disconnecting=useRef<Promise<void>>(Promise.resolve());
@@ -214,6 +222,7 @@ function App(){
  useEffect(()=>{if(transport.current)return;native.current?.configure(profile,mix);take.current?.configure(profile,mix,performance.now());},[profile,mix,ready]);
  useEffect(()=>{const hide=()=>{if(document.hidden){if(player.current)pauseDemo();else stop();}};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
  const [balanceStatus,reportBalance]=useState('');
+ const captureGrains=useRef<{start:number;items:{time:number;n:number}[]}|null>(null);
  const calibrating=useRef(false);
  function trimKey(m:Morph,name:string){return 'po-balance-v1:'+name+':'+balanceKey(m)}
  function savedTrim(m:Morph,name:string){
@@ -221,7 +230,7 @@ function App(){
   return 1;
  }
  useEffect(()=>reportBalance(''),[index,connectedName]);
- async function calibrate(){
+ async function calibrate(stereo=false){
   const engine=native.current,m=profile;
   if(!engine||busy||transport.current||recording||held.current.size||sustainDown.current){
    reportBalance('Relâche les touches et les pédales avant la mesure.');return;
@@ -235,9 +244,26 @@ function App(){
    const {selected}=reliefInputs(await discoverInputs(true),preferred);
    if(!selected)throw Error('Entrée du piano introuvable. Vérifie le câble USB.');
    signal.throwIfAborted();
+   if(stereo){
+    reportBalance('Deux notes vont sonner, à gauche puis à droite.');
+    const port=midi.current!;
+    await isolatedCapture(async()=>{
+     engine.panic();engine.setCaptureLevel(.6);engine.configure({...m,midiOff:false},0);
+     const probe=(pan:number)=>captureEdition(selected.deviceId,async()=>{
+      signal.throwIfAborted();
+      port.send([177,10,pan]);await delay(80,signal);
+      engine.on(64,68);await delay(520,signal);engine.off(64);
+     },480,true,true);
+     try{
+      const a=await probe(0);await delay(360,signal);const b=await probe(127);
+      reportBalance(stereoCheck(a.channels,b.channels));
+     }finally{port.send([177,10,64])}
+    });
+    return;
+   }
    const measure=async(x:number)=>{
     reportBalance(x?'Mesure de '+m.name+' · 2/2':'Mesure du piano seul · 1/2');
-    engine.panic();engine.setBalance(m,1);engine.setCaptureLevel(.62);engine.configure(m,x);
+    engine.panic();engine.setBalance(m,1);engine.setCaptureLevel(.62);engine.configure({...m,midiOff:false},x);
     await delay(350,signal);
     return captureEdition(selected.deviceId,async()=>{
      for(const [note,velocity] of [[48,48],[60,68],[67,85],[72,56]]){
@@ -272,6 +298,8 @@ function App(){
   restartGuide();
   const n=new NativeMorph(m,(n,v)=>{
     dance.current?.response(n,v);
+    const log=captureGrains.current;
+    if(log&&playArtRef.current?.morph.id.startsWith('cosmos')&&log.items.length<20000)log.items.push({time:(performance.now()-log.start)/1000+.2,n});
     if(state.current.profile.id.startsWith('cosmos'))window.dispatchEvent(new CustomEvent('cosmos-grain',{detail:{n,v}}));
     const id=state.current.profile.id;
     if(!transport.current&&viewRef.current==='play'&&answered.current!==id){
@@ -351,11 +379,17 @@ function App(){
      lastProgress=-150;setPosition(0);
      setWorkMessage(level>.5?'Capture du piano · sortie audio suspendue':'Crête trop forte · deuxième lecture à niveau réduit');
      await delay(600,controller.signal);
-     const pcm=await captureEdition(device,replay,controller.signal,3500,allowMono);
+     const items:{time:number;n:number}[]=[];
+     const pcm=await captureEdition(device,async()=>{
+      captureGrains.current={start:performance.now(),items};
+      await replay();
+     },controller.signal,3500,allowMono);
+     captureGrains.current=null;
+     if(items.length)pcm.particles=items;
      if(pcm.peak<.995)return pcm;
     }
     throw Error('Niveau USB toujours trop élevé. Réduis le gain de l’entrée audio avant de réessayer.');
-   }finally{engine.setCaptureLevel(1);panicSound();}
+   }finally{captureGrains.current=null;engine.setCaptureLevel(1);panicSound();}
  });
  controller.signal.throwIfAborted();
  setWorkMessage('Entrée fermée · sauvegarde du piano…');
@@ -380,7 +414,16 @@ function App(){
   finally{transport.current=null;setBusy(false)}
  }
  function cancelTransport(){transport.current?.abort();panicSound();}
- async function prepareMaster(masterSettings:MasterSettings){const m=master.current;if(!m||transport.current||take.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setProcessedReady(false);setAuditioned(false);m.pcm=null;setMasterInfo(i=>i?{...i,peak:undefined}:null);setWorkMessage('Mastering hors ligne…');try{const pcm=await renderMaster(m.raw,masterSettings,controller.signal);if(controller.signal.aborted)throw new DOMException('Interrompu','AbortError');m.pcm=pcm;setProcessedReady(true);setMasterInfo(i=>i?{...i,peak:pcm.peak}:null);setWorkMessage('Master prêt. Préécoute-le avant d’exporter.');}catch(e){setWorkMessage((e as Error).name==='AbortError'?'Mastering interrompu.':String(e));}finally{transport.current=null;setBusy(false);}}
+ async function prepareMaster(masterSettings:MasterSettings){const m=master.current;if(!m||transport.current||take.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setProcessedReady(false);setAuditioned(false);m.pcm=null;setMasterInfo(i=>i?{...i,peak:undefined}:null);setWorkMessage('Mastering hors ligne…');try{const events=sequence(m.work.clips);
+ const withFX=events.some(e=>e.kind==='setting'&&e.morph.audioFX);
+ let source=m.raw;
+ if(withFX){
+  setWorkMessage('Rendu des effets audio…');
+  const {renderFX}=await import('./renderFX');
+  source=await renderFX(m.piano??m.raw,events,controller.signal);
+  if(m.piano&&m.raw!==m.piano)source=await pianoMix(source,events,true);
+ }
+ const pcm=await renderMaster(source,masterSettings,controller.signal);if(controller.signal.aborted)throw new DOMException('Interrompu','AbortError');m.pcm=pcm;setProcessedReady(true);setMasterInfo(i=>i?{...i,peak:pcm.peak}:null);setWorkMessage('Master prêt. Préécoute-le avant d’exporter.');}catch(e){setWorkMessage((e as Error).name==='AbortError'?'Mastering interrompu.':String(e));}finally{transport.current=null;setBusy(false);}}
  async function listenMaster(raw:boolean){const m=master.current,pcm=raw?m?.raw:m?.pcm;if(!pcm||transport.current||take.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setPosition(0);panicSound();setWorkMessage(raw?'Écoute de la capture brute…':'Préécoute du master final…');try{await previewPCM(pcm,controller.signal,setPosition,()=>{if(!raw)setAuditioned(true);});setWorkMessage('Écoute terminée.');}catch(e){setWorkMessage((e as Error).name==='AbortError'?'Écoute arrêtée.':String(e));}finally{transport.current=null;setBusy(false);setPosition(0);}}
  const fileTitle=(title:string)=>title.replace(/[^\p{L}\p{N}_ -]/gu,'').trim().slice(0,60)||'pianOrizon';
  async function exportMaster(original=false){const source=master.current;const m=source&&{pcm:original?source.raw:source.pcm,work:{...source.work,title:source.work.title+(source.piano?(source.raw===source.piano?' - piano seul':' - avec ambiance'):'')+(original?' original':' sublimé')}};if(!m?.pcm||transport.current)return;download(wav24(m.pcm),fileTitle(m.work.title)+'.wav');}
@@ -460,7 +503,7 @@ function App(){
  pins:pinned.length?<div className="pins">{pinned.map(x=><button key={x.id} onClick={x.run}>{x.name}</button>)}</div>:null
  };
  return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos slot={setAudioSlot} connect={connectPiano} loading={loading} explore={!ready&&!recording&&!busy?explore:undefined} account={account} update={setAccount} resume={!first} current={displayName} world={world} recording={recording} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{chooseBase(start);closeIntro()}} close={closeIntro}/>}
- <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>{if(demo)stop();setIntro(true)}} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{audioLive?'Piano + son':ready?'Piano connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
+ <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>{if(demo)stop();setIntro(true)}} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{audioLive&&audioFX?'Piano + son':ready?'Piano connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
  </header>
  {!demo&&!ready&&!immersive&&<button className="requirements" onClick={()=>navigate('usb')}>
  <span><strong>Matériel requis</strong> · Piano avec MIDI USB et interface audio USB intégrée</span><span>Vérifier ›</span></button>}
@@ -488,6 +531,10 @@ function App(){
  <button className="sound-name" disabled={busy} onClick={()=>navigate('library')}><small>{custom?'MA CRÉATION':stagePosition<0?'VARIANTE':(stagePosition+1)+' / '+count}</small><strong>{displayName}<sup>•°</sup></strong></button>
  <button aria-label="Orizon suivant" disabled={busy} onClick={()=>stepOrizon(1)}>›</button>
  </div>
+ {!demo&&<div className="fx-switches">
+ <button disabled={busy} aria-pressed={midiFX} onClick={toggleMidi}>MIDI FX</button>
+ <button disabled={busy||!ready} aria-pressed={audioFX&&audioLive} onClick={()=>{if(audioLive)setAudioFX(!audioFX);else{requestAudio(true);setImmersive(false);setTimeout(()=>document.querySelector(".po-relief")?.scrollIntoView({block:"center"}),120)}}}>AUDIO FX</button>
+ </div>}
  <p className="sound-story">{visibleProfile.description}</p>
  {air===4&&awake&&<div className="now-loop">
  <button aria-label="Arrêter la boucle" onClick={()=>{cancelQueue();silence();setAir(0)}}>■</button>
@@ -509,7 +556,7 @@ function App(){
  {!demo&&pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
  </div>
  <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing||view==='loop'} mode={mode} compare={compare}/>
- {ready&&!busy&&!demo&&(view==="play"||intro)&&<Relief slot={intro?audioSlot:null} requested={connectAll} consume={()=>requestAudio(false)} live={setAudioLive} engine={native.current} index={index} mix={mix}/>}
+ {ready&&!busy&&!demo&&(view==="play"||view==="library"||view==="sky"||intro)&&<Relief enable={setAudioFX} slot={intro?audioSlot:null} requested={connectAll} consume={()=>requestAudio(false)} live={setAudioLive} engine={native.current} index={index} mix={audioFX?mix:0}/>}
  {!demo&&expanded&&<><details><summary>Gestes du soleil</summary><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p></details>
  <section className="deck">
  {layout.order.map(k=>k!=='record'&&layout.show.includes(k)&&widgets[k]&&<div key={k} className={'tile '+(layout.wide.includes(k)?'wide':'')}>{widgets[k]}</div>)}
@@ -541,6 +588,7 @@ function App(){
  <p>La compensation du toucher est automatique. Pour affiner cet Orizon, le piano jouera quatre notes deux fois. Baisse le volume d’écoute et laisse le clavier libre.</p>
  {calibrating.current?<button onClick={()=>transport.current?.abort()}>Annuler la mesure</button>:<>
  <button disabled={busy||recording} onClick={()=>void calibrate()}>Calibrer cet Orizon</button>
+ <button disabled={busy||recording} onClick={()=>void calibrate(true)}>Tester la stéréo · deux notes</button>
  <button disabled={busy||recording} onClick={()=>{
   try{localStorage.removeItem(trimKey(profile,connectedName))}catch{return reportBalance('Stockage indisponible.')}
   native.current?.setBalance(profile,1);native.current?.configure(profile,mix);reportBalance('Compensation standard rétablie.');
@@ -664,8 +712,12 @@ function App(){
  <div hidden={!chem}>   <div className="study-save"><input aria-label="Nom de ma version" maxLength={40} placeholder="Nom de ma version" value={studyName} onChange={e=>setStudyName(e.target.value)}/><button className="primary" disabled={comparing} onClick={saveStudy}>Conserver</button></div>
  <button className="primary" onClick={()=>navigate('play')}>Jouer</button></div>
  {notice&&<p role="status">{notice}</p>}</div>
- {(view==="edition")&&<WorkPanel key="work" goPlay={()=>navigate("play")} selected={selected} choose={id=>{select(id);invalidateMaster();setWorkMessage("");}} work={work} studies={studies} change={changeWork} undo={undo} canUndo={history.length>0} ready={ready} busy={busy} recording={recording} play={run} stop={cancelTransport} replace={replace} position={position} message={workMessage} hasMaster={masterReady} masterInfo={masterInfo} restoring={restoring} studio={masterReady&&master.current&&<Studio mix={selectMix} hasAir={master.current.work.clips[0].settings.some(x=>!!x.morph.air)} separate={!!master.current.piano} key={master.current.work.clips[0].id+String(master.current.raw.pianoOnly)} id={master.current.work.clips[0].id} raw={master.current.raw} busy={busy} live={live} start={liveListen} stop={cancelTransport} ready={processedReady} clear={()=>{if(master.current)master.current.pcm=null;setProcessedReady(false);setWorkMessage('');}} render={prepareMaster} hear={()=>void listenMaster(false)} save={(f,original)=>void (f==='MP3'?exportMP3(original):f==='Vidéo'?exportVideo(original):exportMaster(original))}/>} encoding={encoding}/>}
+ {(view==="edition")&&<WorkPanel key="work" goPlay={()=>navigate("play")} selected={selected} choose={id=>{select(id);invalidateMaster();setWorkMessage("");}} work={work} studies={studies} change={changeWork} undo={undo} canUndo={history.length>0} ready={ready} busy={busy} recording={recording} play={run} stop={cancelTransport} replace={replace} position={position} message={workMessage} hasMaster={masterReady} masterInfo={masterInfo} restoring={restoring} studio={masterReady&&master.current&&<Studio hasFX={master.current.work.clips.some(c=>c.settings.some(x=>x.morph.audioFX))} mix={selectMix} hasAir={master.current.work.clips[0].settings.some(x=>!!x.morph.air)} separate={!!master.current.piano} key={master.current.work.clips[0].id+String(master.current.raw.pianoOnly)} id={master.current.work.clips[0].id} raw={master.current.raw} busy={busy} live={live} start={liveListen} stop={cancelTransport} ready={processedReady} clear={()=>{if(master.current)master.current.pcm=null;setProcessedReady(false);setWorkMessage('');}} render={prepareMaster} hear={()=>void listenMaster(false)} save={(f,original)=>void (f==='MP3'?exportMP3(original):f==='Vidéo'?exportVideo(original):exportMaster(original))}/>} encoding={encoding}/>}
  </div>{!demo&&tabs.some(v=>v===view)&&nav}</dialog>
  </main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);
+
+if(import.meta.env.PROD&&'serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));
+}

@@ -3,7 +3,7 @@ import {inspectAudio,dbPeak} from './quality';
 import React,{useEffect,useRef,useState} from 'react';
 import {automatic,level,effective,modes,type Recipe,type Listen} from './studio';
 import type {PCM} from './edition';
-type Props={mix:(withAir:boolean)=>void;hasAir:boolean;separate:boolean;raw:PCM;id:string;busy:boolean;live:boolean;start:(params:{current:Listen})=>void;stop:()=>void;render:(s:Listen['settings'])=>void;clear:()=>void;ready:boolean;hear:()=>void;save:(format:string,original:boolean)=>void};
+type Props={hasFX?:boolean;mix:(withAir:boolean)=>void;hasAir:boolean;separate:boolean;raw:PCM;id:string;busy:boolean;live:boolean;start:(params:{current:Listen})=>void;stop:()=>void;render:(s:Listen['settings'])=>void;clear:()=>void;ready:boolean;hear:()=>void;save:(format:string,original:boolean)=>void};
 export function Studio(p:Props){
  const key='pianorizon-recipe-'+p.id;
  const [r,set]=useState<Recipe>(()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Object.hasOwn(modes,saved.mode)&&saved.settings)return saved;}catch{}return automatic(p.raw,'Naturel');});
@@ -17,7 +17,7 @@ export function Studio(p:Props){
  const lock=p.busy&&!p.live;
  const input=React.useMemo(()=>p.raw.input??inspectAudio(p.raw.channels),[p.raw]);
  const formats=(original:boolean)=><div className="work-actions">{['WAV 24 bits','MP3','Vidéo'].map(f=><button key={f} disabled={p.busy} onClick={()=>p.save(f,original)}>{f}</button>)}</div>;
- return <div className="master-step"><h3>Ma prise audio</h3><Waves pcm={p.raw}/>
+ return <div className="master-step"><h3>Ma prise audio</h3><Waves pcm={p.raw}/>{p.hasFX&&<small>Audio FX enregistré. Écoute les effets après « Préparer l’export ». L’original reste sans effets audio.</small>}
  {p.separate&&p.hasAir&&<>
  <div className="work-actions" role="group" aria-label="Contenu de l’export">
  {[false,true].map(withAir=><button key={String(withAir)} disabled={p.busy} aria-pressed={withAir!==p.raw.pianoOnly} className={withAir!==p.raw.pianoOnly?'selected':''} onClick={()=>{if(withAir===p.raw.pianoOnly)p.mix(withAir)}}>{withAir?'Piano + ambiance':'Piano seul'}</button>)}

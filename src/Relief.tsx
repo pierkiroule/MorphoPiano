@@ -1,16 +1,17 @@
+import {fxGraph} from './fxGraph';
 import {createPortal} from 'react-dom';
 import type {NativeMorph} from './nativeMorph';
 import React,{useEffect,useRef,useState} from 'react';
 import {discoverInputs} from './edition';
 import {openPianoInput} from './usbCapture';
 import {choosePianoAudio,reliefInputs} from './usbPiano';
-import {SoundCheck,roomImpulse,reliefSettings} from './reliefEngine';
+import {SoundCheck,reliefSettings} from './reliefEngine';
 import './relief.css';
 
 type Session={restore?:()=>void;inputId?:string;abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
  short?:GainNode;long?:GainNode;out?:GainNode;timer?:number;ready?:boolean};
 const help='Sur le CLP‑825, maintiens DEMO/SONG et PIANO/VOICE, puis appuie sur Do6 pour couper le retour audio. Recommence à faible volume et garde le silence après la note.';
-export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTMLDivElement|null;requested:boolean;consume:()=>void;live:(on:boolean)=>void;index:number;mix:number;engine:NativeMorph|null}){
+export function Relief({enable,slot,requested,consume,live,index,mix,engine}:{enable:(v:boolean)=>void;slot:HTMLDivElement|null;requested:boolean;consume:()=>void;live:(on:boolean)=>void;index:number;mix:number;engine:NativeMorph|null}){
  const ref=useRef<Session|null>(null);
  const [phase,set]=useState('off'),[msg,say]=useState('');
  const [choices,options]=useState<MediaDeviceInfo[]>([]);
@@ -41,7 +42,7 @@ export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTML
   const s=ref.current;if(!s||s.ctx.state!=='running')return;
   clearTimeout(s.timer);s.ready=true;adjust();s.node!.port.postMessage('start');
   try{if(s.inputId)localStorage.setItem('po-usb-input',s.inputId)}catch{}
-  set('on');say('');
+  enable(true);set('on');say('');
  }
  async function prepare(choice=""){
   options([]);
@@ -85,7 +86,7 @@ export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTML
    const route=ctx as AudioContext&{setSinkId?:(id:string)=>Promise<void>};
    if(output&&route.setSinkId)await route.setSinkId(output.deviceId);
    signal.throwIfAborted();
-   await ctx.audioWorklet.addModule(new URL('relief.worklet.js?v=2',document.baseURI).href);
+   await ctx.audioWorklet.addModule(new URL('relief.worklet.js?v=3',document.baseURI).href);
    signal.throwIfAborted();
    navigator.mediaDevices.addEventListener('devicechange',changed,{signal});
    ctx.addEventListener('sinkchange',changed,{signal});
@@ -97,26 +98,9 @@ export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTML
     },{signal});
    }
    node.onprocessorerror=()=>fail('Son interrompu. Le piano reste disponible.');
-   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=165;
-   const sum=ctx.createGain(),duck=ctx.createGain();
-   const out=s.out=ctx.createGain();out.gain.value=0;
-   const limit=ctx.createWaveShaper();
-   limit.curve=Float32Array.from({length:2049},(_,i)=>.48*Math.tanh((i-1024)/492));
-   sum.connect(duck).connect(limit).connect(out).connect(ctx.destination);
-   node.connect(hp);
-   function room(seconds:number){
-    const reverb=ctx.createConvolver(),level=ctx.createGain();
-    reverb.buffer=roomImpulse(ctx,seconds);
-    hp.connect(reverb).connect(level).connect(sum);return level;
-   }
-   s.short=room(.82);s.long=room(4.6);
-   // Two filtered taps. No recirculation. Tail ducks when the pianist attacks.
-   for(const [delay,pan] of [[.29,-.65],[.475,.65]]){
-    const tap=ctx.createDelay(),tone=ctx.createBiquadFilter(),side=ctx.createStereoPanner();
-    tap.delayTime.value=delay;side.pan.value=pan;tone.frequency.value=3200;
-    const gain=ctx.createGain();gain.gain.value=delay<.4?.24:.12;
-    hp.connect(tap).connect(tone).connect(side).connect(gain).connect(sum);
-   }
+   const graph=fxGraph(ctx,node);
+   const {duck}=graph;
+   Object.assign(s,graph);
    const check=new SoundCheck();
    let peak=0,level=1,hotFrames=0,cooldown=0;
    node.port.onmessage=({data})=>{
@@ -160,15 +144,16 @@ export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTML
    fail((e as Error).name==='NotAllowedError'?'Autorise l’accès au son du piano dans le navigateur.':'Effets indisponibles. Le piano reste jouable.');
   }
  }
+ if(!slot&&phase==='off'&&!msg&&!choices.length)return null;
  const panel=<div className="po-relief">
   {msg&&<small role="status">{msg}</small>}
   <button className={slot&&phase==="off"?"resume-sound":""} type="button" aria-pressed={phase==='on'} onClick={()=>phase==='off'?void prepare():close()}>
-   {phase==='off'?(slot?'Connecter mon piano':'Activer les effets audio'):phase==='on'?'Couper les effets':'Annuler'}
+   {phase==='off'?(slot?'Connecter mon piano':'Activer les effets audio'):phase==='on'?'Déconnecter l’audio':'Annuler'}
   </button>
   {phase==='confirm'&&<button type="button" onClick={start}>Oui, activer les effets</button>}
   {phase==='confirm'&&<details><summary>Comment vérifier ?</summary><small>{help}</small></details>}
   {choices.map(d=><button type="button" key={d.deviceId} onClick={()=>void prepare(d.deviceId)}>{d.label}</button>)}
-  {phase==='on'&&<small>Piano et effets connectés · jeu en direct</small>}
+  {phase==='on'&&<small>Audio connecté · effets inclus dans le master</small>}
  </div>
  return slot?createPortal(panel,slot):panel;
 }

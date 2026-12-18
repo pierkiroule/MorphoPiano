@@ -303,6 +303,7 @@ class Bank{
  private end(note:Routed){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(refs<=1){this.refs.delete(key);this.send([128+note.channel-1,note.n,0]);}else this.refs.set(key,refs-1);}
  on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;if(this.solo&&this.owner===n)this.endSolo();this.release(n);this.held.add(n);if(m.drift){const d=Math.sin(++this.noteCount*.31)*m.drift*25;for(const ch of [3,4,5,6])this.cc(ch,10,64+48*(m.pan??0)+d);}
   const a:Routed[]=[{channel:2,n}];this.start(a[0],v);this.stopReplies();
+  if(m.midiOff){this.active.set(n,a);return;}
   for(const p of transformedNotes(n,v,m)){const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
   if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
@@ -315,7 +316,7 @@ class Bank{
     if(index>=0){a.splice(index,1);this.end(r);}
    });
   }
-  if(m.color)this.gesture(n,v,m,a);this.active.set(n,a);
+  if(m.color&&!m.midiOff)this.gesture(n,v,m,a);this.active.set(n,a);
   // MIDI echo is a transposed-in-time copy of the exact key, never a new melody.
   if(m.echo>0&&m.delay>0){for(let i=1;i<=2;i++){const t=setTimeout(()=>{this.echoes.delete(t);if(this.profile?.id!==m.id||!this.ear.allows(n))return;const r={channel:5,n};this.start(r,Math.max(1,byte(v*m.echo**i)));const end=setTimeout(()=>{this.echoes.delete(end);this.end(r);},180);this.echoes.add(end);},m.delay*1000*i);this.echoes.add(t);}}
  }
@@ -365,6 +366,7 @@ export class NativeMorph{
    this.banks=[new Bank(midi,response,this.ear),new Bank(alternate,response,this.ear)];
  }
  configure(m:Morph,mix:number){
+   if(m.midiOff)mix=0;
    const current=this.banks[this.index];
    if(current.changes(m)&&current.sounding){
      current.retire();

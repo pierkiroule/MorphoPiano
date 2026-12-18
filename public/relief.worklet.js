@@ -1,6 +1,6 @@
 // No dry path. Measure both input channels before enabling any wet output.
 class Relief extends AudioWorkletProcessor {
- constructor(){
+ constructor(options){
   super()
   this.rings=[new Float32Array(65536),new Float32Array(65536)]
   this.hot=0;this.run=0;this.pos=0;this.frames=0;this.peak=0;this.enabled=false;this.dead=false
@@ -8,7 +8,10 @@ class Relief extends AudioWorkletProcessor {
   this.pitch=0;this.cloud=0;this.level=0
   this.target=[0,0,0,0];this.energy=0
   this.modes=[];this.grains=[]
-  this.port.onmessage=({data})=>{
+  this.timeline=options?.processorOptions?.timeline
+  this.cursor=0;this.clock=0
+  if(this.timeline)this.enabled=true
+  this.receive=data=>{
    if(data==='start')this.enabled=true
    else if(data==='stop')this.dead=true
    else if(Array.isArray(data)){
@@ -38,6 +41,7 @@ class Relief extends AudioWorkletProcessor {
     }
    }
   }
+  this.port.onmessage=({data})=>this.receive(data)
  }
  process(inputs,outputs){
   if(this.dead)return false
@@ -45,6 +49,10 @@ class Relief extends AudioWorkletProcessor {
   if(!input.length)return true
   const N=this.window
   for(let i=0;i<out[0].length;i++){
+   if(this.timeline){
+    while(this.cursor<this.timeline.length&&this.timeline[this.cursor][0]<=this.clock)this.receive(this.timeline[this.cursor++][1])
+    this.clock++
+   }
    const l=input[0][i],r=(input[1]||input[0])[i],p=Math.max(Math.abs(l),Math.abs(r))
    // One full-scale sample is not a sustained overload. Monitor the raw input.
    this.run=p>=.995?this.run+1:0
@@ -53,7 +61,7 @@ class Relief extends AudioWorkletProcessor {
     this.port.postMessage('clip');this.dead=true;return false
    }
    this.peak=Math.max(this.peak,p)
-   if(++this.frames>=sampleRate/25){
+   if(!this.timeline&&++this.frames>=sampleRate/25){
     this.port.postMessage(this.hot>=sampleRate*.0005?'hot':this.peak)
     this.frames=0;this.peak=0;this.hot=0
    }
@@ -88,7 +96,21 @@ class Relief extends AudioWorkletProcessor {
      ring[(j+other-N-900-offset)&65535]*(1-fade)
     const dust=ring[(j-3*N-2*phase-offset)&65535]*fade+
      ring[(j-3*N-2*other-offset)&65535]*(1-fade)
-    const room=ring[(j-1150-offset)&65535]
+    let room=ring[(j-1150-offset)&65535]
+    const id=this.target[4],t=this.pos
+    // Patine: process only the parallel layer, leaving the attack untouched.
+    if(id===12||id===14)room=Math.tanh(2.4*(room+ring[(j-1151-offset)&65535])*.5)*.64
+    if(id===15||id===16){
+     const idx=(j-2800-offset- Math.round(44*Math.sin(t*2*Math.PI/65536)+6*Math.sin(t*38*Math.PI/65536)))&65535
+     room=Math.tanh(1.7*ring[idx])*.76
+    }
+    if(id===17||id===23)room=dust*.7+ring[(j-26000-offset)&65535]*.42
+    if(id===18)room*=.65+.35*Math.sin(t*2*Math.PI/65536+c*Math.PI)
+    if(id===19)room*=.65+.35*Math.sin(t*2*Math.PI/65536)
+    if(id===20)room=ring[(j-([8400,12600,8400,16800][j>>14])-offset)&65535]
+    if(id===21)room=ring[(j-(j%2048)+Math.floor((j%2048)/2)-9000-offset)&65535]
+    if(id===22)room=Math.round(ring[((j&~7)-1150-offset)&65535]*96)/96
+
     out[c][i]=this.level*(room*(1-this.pitch-this.cloud)+octave*this.pitch+dust*this.cloud+.42*partial+.36*(c?gr:gl))/(1+5*this.energy)
    }
    this.phase=(phase+1)%N;this.pos=(j+1)&65535
