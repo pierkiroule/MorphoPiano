@@ -41,7 +41,7 @@ export function Cosmos({explore,ready,name,scan,status,choose,close,current,worl
  </header>
  {page==='home'?<>
  <div className="entry-brand"><Orb warm={!!world}/><h2 id="home-name" tabIndex={-1}>pian<em>O</em>rizon<sup>•°</sup></h2>
- <p>Réveillez l’horizon créatif qui sommeille dans votre piano numérique.</p></div>
+ <p>L’horizon sensible du piano.</p></div>
  <button className="resume-sound" onClick={close}><span>{recording?'Revenir à la prise':resume?'Reprendre':'Jouer'} · <b>{current}</b></span><span>→</span></button>
  {explore&&<button className="quick-sound explore-start" onClick={explore}><b>▷　Explorer•°</b> Sans piano · Démos et MIDI</button>}
  {premium&&favorite>=0&&<button className="quick-sound" onClick={()=>choose(favorite)}>☆　{ALL[favorite].name} · {favorite>=12?'Patine':'Prisme'}</button>}

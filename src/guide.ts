@@ -11,5 +11,5 @@ export const lessons:Record<string,[string,string]>={
   vestige:['Joue do, ré, mi à deux notes par seconde. Relâche tout et attends.','Pousse la morphose à fond et rejoue. Le piano inverse ta phrase.'],
   pulsar:['Tiens un do grave et écoute le battement du piano électrique.','Ouvre la morphose à fond. Compte trois, trois, deux.'],
   aurore:['Tiens le do du milieu. Joue ré juste après, avant de lâcher do.','Les cordes doublent le ré à l’octave. Continue en liant mi et fa.'],
-  balancier:['Tiens uniquement do et sol pendant deux secondes.','Ouvre la morphose à fond et écoute le sol dièse revenir au sol.']
+  balancier:['Tiens uniquement do et sol pendant deux secondes.','Ouvre la morphose à fond et écoute le sol monter d’une octave puis revenir.']
 };

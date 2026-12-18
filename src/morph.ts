@@ -88,7 +88,7 @@ const voices=[
  ['Palimpseste','stage','cfx','Joue trois à cinq notes. À pleine morphose, leur souvenir revient à rebours, dans le grave.'],
  ['Fièvre','jazz','stage','Tiens le grave. Pousse la morphose pour faire basculer le battement en 3 + 3 + 2.'],
  ['Fil de soie','cfx','strings','Lie deux notes. Une ligne de cordes accompagne ta mélodie au-dessus du grave.'],
- ['Vertige','dx','harpsichord','Tiens deux notes et ouvre la morphose. Une seconde mineure se glisse entre les battements puis se résout.']
+ ['Vertige','dx','harpsichord','Tiens deux notes et ouvre la morphose. La note supérieure monte à l’octave puis revient.']
 ] as const;
 INSTRUMENTS.forEach((m,i)=>{
  const [name,voice,color,description]=voices[i];

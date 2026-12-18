@@ -19,7 +19,7 @@ export class Pattern{
    this.last=t;
    const i=this.count++,amp=(.32+.68*v/127);
    if(mode===1)return [[0,0,.8+.11*(i%4),amp*.46]];
-   if(mode===2)return [[1,.08,2**((Math.min(96,n+12)-69)/12),amp*.13]];
+   if(mode===2)return [[1,.08,2**(((n<=84?n+12:n>96?n-12:n)-69)/12),amp*.13]];
    return [[2,0,1,amp*.32],[3,this.beat/2,1,amp*(i%2?.13:.08)]];
  }
 }

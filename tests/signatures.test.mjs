@@ -68,12 +68,12 @@ test('Palimpseste reverses only new deep performances',t=>{
   assert.deepEqual(notes,editionNo?[55,50,48]:[72,74,79]);p.panic();
  }
 });
-test('Vertige resolves a semitone and cancels when released',t=>{
+test('Vertige returns from the octave and cancels when released',t=>{
  t.mock.timers.enable({apis:['setTimeout']});
  for(const release of [false,true]){
   const {p,notes}=setup(11);p.on(60,90);p.on(67,90);
   for(const ms of [255,92,94,100])t.mock.timers.tick(ms);
-  assert.deepEqual(notes(),[60,67,60,68]);if(release)p.off(60);
-  t.mock.timers.tick(96);assert.equal(notes().at(-1),release?68:67);p.panic();
+  assert.deepEqual(notes(),[60,67,60,79]);if(release)p.off(60);
+  t.mock.timers.tick(96);assert.equal(notes().at(-1),release?79:67);p.panic();
  }
 });

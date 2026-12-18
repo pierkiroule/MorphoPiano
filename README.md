@@ -1,6 +1,6 @@
 # pianOrizon•°
 
-**Révélez l’horizon qui sommeille dans votre piano numérique.**
+**L’horizon sensible du piano.**
 
 **Matériel requis** — Piano numérique avec moteur sonore intégré, MIDI USB bidirectionnel et interface audio USB intégrée en lecture et enregistrement. Câble USB de données et appareil compatible Web MIDI. Le profil de référence est le **Yamaha Clavinova CLP-825**. Un port USB MIDI seul ne suffit pas pour capturer le son natif. **Les autres modèles restent à vérifier.**
 
@@ -31,3 +31,9 @@ Node 24. npm install, npm run dev. npm run build effectue les tests, prépare l'
 
 Version 0.16.0 — alpha. Le test USB-MIDI / Audio sur le CLP-825 et les exports sur les différents navigateurs restent nécessaires avant une sortie commerciale.
 
+
+## Écoute expressive locale
+
+Le jeu direct et les démos MIDI partagent le même moteur. Les 32 dernières attaques groupées servent à situer le toucher. Le moteur compare aussi les quatre dernières intensités. Les réponses se font plus discrètes dans les passages denses et sous une pédale très chargée. Archipel et Pulsar rapprochent leurs intervalles de la pulsation quand elle est régulière. Vestige laisse passer une fin de phrase très diminuée.
+
+Les réponses brèves utilisent les hauteurs jouées ou leurs octaves. Elles se retirent à la reprise et évitent de renforcer les frottements de demi-ton avec les notes qui résonnent encore. Le moteur ne corrige jamais les notes du pianiste. Ces règles ne déduisent aucune émotion personnelle. Les fichiers sonores et les harmonisations explicitement programmées dans le Labo restent indépendants.
