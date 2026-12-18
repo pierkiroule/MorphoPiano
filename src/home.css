@@ -49,3 +49,8 @@ dialog.cosmos.foyer[open]{background:radial-gradient(ellipse at 29% 42%,#1620357
 .foyer .home-wrap .cosmos-pair button:nth-child(3){grid-column:1/-1;background:radial-gradient(ellipse at 30% 50%,#38333c55,#080a11);color:#f6ebd8;display:grid;grid-template-columns:30% 1fr;gap:6px;padding:14px}
 .foyer .cosmos-pair button:nth-child(3) svg{grid-row:1/4;height:86px;filter:grayscale(.85)}
 .foyer .cosmos-pair button:nth-child(3) small{margin:auto}
+.foyer .piano-start{display:grid;justify-items:center;text-align:center;gap:8px;max-width:100%}
+.foyer .piano-start>small{max-width:36ch;line-height:1.45;color:#d9cebd;text-wrap:balance}
+.foyer .piano-start .po-relief{margin:0}
+.foyer .piano-start .po-relief button.resume-sound{color:#261c16;background:linear-gradient(112deg,#fff1da,#e1b682)}
+.foyer .po-relief small[role=status]{flex-basis:100%}

@@ -15,8 +15,8 @@ import {ALL} from './morph';
 import {access,saveAccount,type Account} from './account';
 import './home.css';
 type Page='home'|'account'|'usb';
-type Props={explore?:()=>void;ready:boolean;name:string;scan:()=>void;status:string;choose:(n:number)=>void;close:()=>void;current:string;world:number;account:Account;update:(a:Account)=>void;resume:boolean;recording:boolean};
-export function Cosmos({explore,ready,name,scan,status,choose,close,current,world,account,update,resume,recording}:Props){
+type Props={slot:(el:HTMLDivElement|null)=>void;connect:()=>void;loading:boolean;explore?:()=>void;ready:boolean;name:string;scan:()=>void;status:string;choose:(n:number)=>void;close:()=>void;current:string;world:number;account:Account;update:(a:Account)=>void;resume:boolean;recording:boolean};
+export function Cosmos({slot,connect,loading,explore,ready,name,scan,status,choose,close,current,world,account,update,resume,recording}:Props){
  const ref=useRef<HTMLDialogElement>(null);
  const [page,go]=useState<Page>('home'),[audio,set]=useState('Entrée audio à vérifier'),[saved,report]=useState('');
  const premium=access(account.plan).homeFavorite;
@@ -37,7 +37,7 @@ export function Cosmos({explore,ready,name,scan,status,choose,close,current,worl
  return <dialog ref={ref} className="cosmos foyer" aria-labelledby="home-name" onCancel={e=>{e.preventDefault();if(page==='home')close();else go('home')}}>
  <div className="home-wrap">
  <header>
- {page==='home'?<button className="usb-chip" onClick={()=>{go('usb');if(!ready)scan()}}><i className={ready?'online':''}/>{ready?'MIDI connecté':'Connecter le piano'}</button>:<button onClick={()=>go('home')}>‹ Accueil</button>}
+ {page==='home'?<button className="usb-chip" onClick={()=>go('usb')}><i className={ready?'online':''}/>{ready?'Piano connecté':'Aide au branchement'}</button>:<button onClick={()=>go('home')}>‹ Accueil</button>}
  {page!=='account'?<button onClick={()=>go('account')}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>Mon compte</button>:<button onClick={close}>Mon piano ›</button>}
  </header>
  {page==='home'?<>
@@ -46,13 +46,17 @@ export function Cosmos({explore,ready,name,scan,status,choose,close,current,worl
  <p className="promise">Un smartphone. Un câble USB. <span>Un nouvel instrument sensible.</span></p>
  <details className="sensitive"><summary>Découvrir le piano sensible</summary>
  <p>Une intelligence musicale qui écoute votre jeu, s’accorde à vos nuances et sublime vos improvisations en révélant les ressources sonores insoupçonnées de votre piano.</p><strong>Sans cloud. Sans VST. Sans abonnement.</strong></details></div>
- <button className="resume-sound" onClick={close}><span>{recording?'Revenir à la prise':resume?'Reprendre':'Jouer'} · <b>{current}</b></span><span>→</span></button>
+ <div className="piano-start" ref={slot}>
+ {!ready&&<><button className="resume-sound" disabled={loading} onClick={connect}>{loading?'Connexion…':'Connecter mon piano'}</button>
+ <small role="status">{status||'Branche le câble USB et autorise le son et les notes.'}</small></>}
+ </div>
+ <button className={recording?'resume-sound':'quick-sound'} onClick={close}><span>{recording?'Revenir à la prise':resume?'Reprendre':ready?'Jouer':'Ouvrir sans connexion'} · <b>{current}</b></span><span>→</span></button>
  {explore&&<button className="quick-sound explore-start" onClick={explore}><b>▷　Explorer•°</b> Sans piano · Démos et MIDI</button>}
  {premium&&favorite>=0&&<button className="quick-sound" onClick={()=>choose(favorite)}>☆　{ALL[favorite].name} · {favorite>=24?'Résonance':favorite>=12?'Patine':'Prisme'}</button>}
  <h3>Choisissez votre cosmOrizon</h3>
  <div className="cosmos-pair">{['PRISME','PATINE','RÉSONANCE'].map((title,i)=><button key={title} aria-pressed={i*12===world} onClick={()=>i*12===world?close():choose(i*12)}>
  <Orb warm={!!i}/><b>{title}•°</b><small>{i===2?'COSMOS · Des particules naissent de ton jeu.':i?'Trois pianos à queue, du feutre aux fractures numériques.':'Pianos, cordes et orgues en dialogue.'}</small><span>{stageOrder(i*12).length} O•°</span></button>)}</div>
- <button className="equipment" onClick={()=>go('usb')}>Pour jouer · Piano USB-MIDI · Audio USB pour l’export　›</button>
+ <button className="equipment" onClick={()=>go('usb')}>Compatibilité et dépannage　›</button>
  </>:page==='account'?<>
  <h2 tabIndex={-1} id="home-name">Mon compte<sup>•°</sup></h2>
  <small className="demo-tag">Simulation locale · Aucun paiement</small>

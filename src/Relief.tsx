@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import type {NativeMorph} from './nativeMorph';
 import React,{useEffect,useRef,useState} from 'react';
 import {discoverInputs} from './edition';
@@ -9,7 +10,7 @@ import './relief.css';
 type Session={restore?:()=>void;inputId?:string;abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
  short?:GainNode;long?:GainNode;out?:GainNode;timer?:number;ready?:boolean};
 const help='Sur le CLP‑825, maintiens DEMO/SONG et PIANO/VOICE, puis appuie sur Do6 pour couper le retour audio. Recommence à faible volume et garde le silence après la note.';
-export function Relief({index,mix,engine}:{index:number;mix:number;engine:NativeMorph|null}){
+export function Relief({slot,requested,consume,live,index,mix,engine}:{slot:HTMLDivElement|null;requested:boolean;consume:()=>void;live:(on:boolean)=>void;index:number;mix:number;engine:NativeMorph|null}){
  const ref=useRef<Session|null>(null);
  const [phase,set]=useState('off'),[msg,say]=useState('');
  const [choices,options]=useState<MediaDeviceInfo[]>([]);
@@ -24,6 +25,8 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
   set('off');say(reason);
  }
  useEffect(()=>()=>close(),[]);
+ useEffect(()=>{if(requested){consume();void prepare()}},[requested]);
+ useEffect(()=>{live(phase==='on');return()=>live(false)},[phase,live]);
  function adjust(){
   const s=ref.current;if(!s?.ready)return;
   const [id,value]=current.current,params=reliefSettings(id,value);
@@ -45,11 +48,11 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
   if(ref.current)return;
   set('wait');say('Baisse le volume. Une brève note va tester le son.');
   let ctx:AudioContext;
-  try{ctx=new AudioContext({latencyHint:'interactive'})}catch{return close('Relief indisponible sur cet appareil.')}
+  try{ctx=new AudioContext({latencyHint:'interactive'})}catch{return close('Effets indisponibles sur cet appareil.')}
   const s:Session={ctx,abort:new AbortController()};ref.current=s;
   const signal=s.abort.signal;
   const fail=(why:string)=>{if(ref.current===s)close(why)};
-  const changed=()=>fail('Le son a changé de sortie. Relance Relief.');
+  const changed=()=>fail('Le son a changé de sortie. Relance la connexion.');
   window.addEventListener('pagehide',()=>fail(''),{signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)fail('')},{signal});
   try{
@@ -63,7 +66,7 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
     options(eligible);
     return fail(eligible.length?'Plusieurs appareils détectés. Lequel est ton piano ?':
      !ports.some(d=>d.label)?'Aucune entrée audio visible. Autorise le micro pour accéder au son du piano, puis réessaie.':
-     'Le piano transmet les notes, mais son entrée audio est invisible. Ferme les autres applis audio, rebranche le piano puis relance Relief.');
+     'Le piano transmet les notes, mais son entrée audio est invisible. Ferme les autres applis audio, rebranche le piano puis relance la connexion.');
    }
    s.inputId=input.deviceId;
    const stream=await openPianoInput(input.deviceId,signal);
@@ -93,7 +96,7 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
      if(s.ready&&current.current[0]>=24)node.port.postMessage({kind,...(e as CustomEvent).detail});
     },{signal});
    }
-   node.onprocessorerror=()=>fail('Relief interrompu. Le piano reste disponible.');
+   node.onprocessorerror=()=>fail('Son interrompu. Le piano reste disponible.');
    const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=165;
    const sum=ctx.createGain(),duck=ctx.createGain();
    const out=s.out=ctx.createGain();out.gain.value=0;
@@ -118,7 +121,7 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
    let peak=0,level=1,hotFrames=0,cooldown=0;
    node.port.onmessage=({data})=>{
     if(signal.aborted)return;
-    if(data==='clip')return fail('Relief coupé par sécurité. Vérifie que le retour audio est désactivé avant de reprendre.');
+    if(data==='clip')return fail('Effets coupés par sécurité. Vérifie que le retour audio est désactivé avant de reprendre.');
     if(data==='hot'){
      if(check.phase==='probe')return fail(help);
      hotFrames++;
@@ -145,26 +148,27 @@ export function Relief({index,mix,engine}:{index:number;mix:number;engine:Native
      g.gain.linearRampToValueAtTime(.016,t+.04);g.gain.linearRampToValueAtTime(0,t+.34);
      osc.connect(g).connect(ctx.destination);osc.start(t);osc.stop(t+.36);
     }
-    if(result==='return')fail(help);
+    if(result==='return')fail('Le test a capté un son. '+help);
     if(result==='clear'){
-     set('confirm');say('Petite note entendue dans le piano à faible volume et retour audio coupé ?');
+     set('confirm');say('As-tu entendu le son test sur ton piano ? Vérifie que le retour audio est coupé.');
     }
    };
    ctx.createMediaStreamSource(stream).connect(node);
    say('Joue une note courte, puis laisse le silence.');
-   s.timer=window.setTimeout(()=>fail('Essai terminé. Relance Relief pour réessayer.'),35000);
+   s.timer=window.setTimeout(()=>fail('Essai terminé. Relance la connexion pour réessayer.'),35000);
   }catch(e){
-   fail((e as Error).name==='NotAllowedError'?'Autorise l’accès au son du piano dans le navigateur.':'Relief indisponible. Le piano reste jouable.');
+   fail((e as Error).name==='NotAllowedError'?'Autorise l’accès au son du piano dans le navigateur.':'Effets indisponibles. Le piano reste jouable.');
   }
  }
- return <div className="po-relief">
-  <button type="button" aria-pressed={phase==='on'} onClick={()=>phase==='off'?void prepare():close()}>
-   {phase==='off'?'Relief · Essayer':phase==='on'?'Relief · Couper':'Annuler'}
-  </button>
-  {phase==='confirm'&&<button type="button" onClick={start}>Oui, activer</button>}
-  {phase==='confirm'&&<details><summary>Comment vérifier ?</summary><small>{help}</small></details>}
+ const panel=<div className="po-relief">
   {msg&&<small role="status">{msg}</small>}
+  <button className={slot&&phase==="off"?"resume-sound":""} type="button" aria-pressed={phase==='on'} onClick={()=>phase==='off'?void prepare():close()}>
+   {phase==='off'?(slot?'Connecter mon piano':'Activer les effets audio'):phase==='on'?'Couper les effets':'Annuler'}
+  </button>
+  {phase==='confirm'&&<button type="button" onClick={start}>Oui, activer les effets</button>}
+  {phase==='confirm'&&<details><summary>Comment vérifier ?</summary><small>{help}</small></details>}
   {choices.map(d=><button type="button" key={d.deviceId} onClick={()=>void prepare(d.deviceId)}>{d.label}</button>)}
-  {phase==='on'&&<small>En direct uniquement · hors export</small>}
+  {phase==='on'&&<small>Piano et effets connectés · jeu en direct</small>}
  </div>
+ return slot?createPortal(panel,slot):panel;
 }
