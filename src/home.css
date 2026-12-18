@@ -39,3 +39,10 @@ dialog.cosmos.foyer[open]{background:radial-gradient(ellipse at 29% 42%,#1620357
  .home-wrap .cosmos-pair small{line-height:1.35}
  .console .sheet-title h2{font-size:21px;text-align:center}
 }
+.foyer .entry-brand{max-width:100%;text-align:center}
+.foyer .entry-brand .promise{font:400 clamp(14px,2vw,16px)/1.5 system-ui;color:#d6c6b5;margin-top:8px}
+.foyer .promise span{display:inline-block}
+.foyer .sensitive{max-width:48ch;margin:10px auto 0;color:#e6c399;font:13px/1.5 system-ui}
+.foyer .sensitive summary{cursor:pointer;padding:6px}
+.foyer .entry-brand .sensitive p{font:15px/1.55 system-ui;margin:4px auto 10px}
+@media(max-height:760px){.home-wrap .entry-brand>svg{width:min(36vw,18dvh)}}

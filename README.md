@@ -1,6 +1,12 @@
 # pianOrizon•°
 
-**L’horizon sensible du piano.**
+**Réveillez l’horizon infini de votre piano numérique.**
+
+Un smartphone. Un câble USB. Un nouvel instrument sensible.
+
+Une intelligence musicale qui écoute votre jeu, s’accorde à vos nuances et sublime vos improvisations en révélant les ressources sonores insoupçonnées de votre piano.
+
+Sans cloud. Sans VST. Sans abonnement.
 
 **Matériel requis** — Piano numérique avec moteur sonore intégré, MIDI USB bidirectionnel et interface audio USB intégrée en lecture et enregistrement. Câble USB de données et appareil compatible Web MIDI. Le profil de référence est le **Yamaha Clavinova CLP-825**. Un port USB MIDI seul ne suffit pas pour capturer le son natif. **Les autres modèles restent à vérifier.**
 
