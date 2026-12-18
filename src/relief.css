@@ -1,0 +1,4 @@
+.console .po-relief{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:6px auto;max-width:29rem;text-align:center}
+.console .po-relief button{min-height:44px;border:1px solid #e8c89f55;border-radius:28px;background:#201e22;color:#f8dfbf;font:14px system-ui;padding:8px 17px}
+.console .po-relief button[aria-pressed=true]{background:#f8dfbf;color:#221e20}
+.console .po-relief small{color:#dacfc2;line-height:1.45;text-wrap:balance;font-size:13px}
