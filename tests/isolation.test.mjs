@@ -26,6 +26,7 @@ test('Standalone atmosphere starts at MIDI zero, only USB capture has preroll',a
  const starts=[];
  globalThis.OfflineAudioContext=class{
   destination={};
+  createWaveShaper(){return {connect(){return this}}}
   createGain(){return {gain:{setTargetAtTime(){}},connect(){return this}}}
   createBuffer(){return {getChannelData:()=>new Float32Array(2)}}
   createBufferSource(){return {playbackRate:{},connect(){return this},start:t=>starts.push(t)}}
@@ -47,6 +48,7 @@ test('dry export needs no external file and offline mix never alters the piano',
  assert.equal(await pianoMix(piano,[{kind:'setting',morph:{air:4}}],false),piano);
  globalThis.OfflineAudioContext=class{
   destination={};
+  createWaveShaper(){return {connect(){return this}}}
   createGain(){return {gain:{setTargetAtTime(){}},connect(){return this}}}
   createBuffer(){return {getChannelData:()=>new Float32Array(2)}}
   async startRendering(){return {getChannelData:()=>Float32Array.of(.1)}}

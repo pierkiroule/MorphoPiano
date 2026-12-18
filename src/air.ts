@@ -1,3 +1,4 @@
+import {airVolume,airCeiling} from './airLevel.ts';
 import {remaining,densityGain} from './arrange.ts';
 import {grains,texture} from './grain.ts';
 import {bufferFor,loadSound,releaseExcept} from './sounds.ts';
@@ -75,13 +76,15 @@ class Layer{
  }
  pattern=new Pattern();mode=0;level=-1;
  out:GainNode;bus:GainNode;ctx:BaseAudioContext;buffers:AudioBuffer[]=[];
- constructor(c:BaseAudioContext){this.ctx=c;this.out=c.createGain();this.out.connect(c.destination);this.bus=c.createGain();this.bus.connect(this.out);}
+ constructor(c:BaseAudioContext){this.ctx=c;this.out=c.createGain();const ceiling=c.createWaveShaper();
+   ceiling.curve=Float32Array.from({length:4097},(_,i)=>airCeiling((i-2048)/2048));
+   this.out.connect(ceiling).connect(c.destination);this.bus=c.createGain();this.bus.connect(this.out);}
  set(m:Morph,t:number){
    if(this.grain?.autoAir&&!m.autoAir)this.duck?.gain.setTargetAtTime(1,t,.08);
    this.grain=m;
    const moving=!!this.loop&&m.air===4&&m.soundId!==this.fileId;
    if(moving&&this.wait(t)<.15)t+=this.wait(t);
-   const mode=m.air??0,level=m.airLevel??.48;
+   const mode=m.air??0,level=airVolume(m.airLevel);
    const id=mode===4?m.soundId??'':'';
    if(mode!==this.mode||id!==this.fileId){
      this.serial=0;this.lastGrain=-Infinity;this.stopLoop(t);this.fileId=id;

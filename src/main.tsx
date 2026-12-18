@@ -1,3 +1,4 @@
+import {MAX_AIR,airVolume} from './airLevel.ts';
 import {Relief} from './Relief';
 import {Playlist} from './Playlist';
 import {captureLoop} from './loopCapture';
@@ -89,7 +90,7 @@ function App(){
  const [wear,setWear]=useState(last?.wear??.38),[reactivity,setReact]=useState(last?.reactivity??.55),[second,setSecond]=useState(last?.second??0);
  const [seed,setSeed]=useState(()=>last?.seed??Math.floor(Math.random()*4294967296));
  const variant=custom??profiles[MORPHS[index].id],comparing=reference===variant;
- const [air,setAir]=useState<number>(skies[last?.air]?Number(last.air):0),[airLevel,setAirLevel]=useState<number>(Number.isFinite(last?.airLevel)?last.airLevel:.48);
+ const [air,setAir]=useState<number>(skies[last?.air]?Number(last.air):0),[airLevel,setAirLevel]=useState<number>(airVolume(last?.airLevel));
  const [sounds,setSounds]=useState<Sound[]>([]),[soundId,setSoundId]=useState<string>(last?.soundId??'');
  const [chopping,setChopping]=useState(false);
  const [autoAir,setAutoAir]=useState(()=>readLocal('autoAir')===true);
@@ -133,7 +134,7 @@ function App(){
  const [before,compare]=useState<Morph|null>(null);
  const memoryKey='po-reso-v1:'+JSON.stringify([variant.id,custom?.name,variant.voice,variant.voice2,variant.color]);
  
- const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),air,autoAir,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[mode,comparing,index,before,variant,air,autoAir,wear,reactivity,second,seed,airLevel,soundId]);
+ const profile=React.useMemo(()=>({...(comparing?MORPHS[index]:(before?.id===variant.id?before:variant)),air,autoAir,wear,reactivity,second,seed,airLevel:air>=5&&mode&&before?.id===variant.id?Math.min(airLevel>1?MAX_AIR:1,airLevel*(1+((before.presence??.7)-(variant.presence??.7))*1.6)):airLevel,soundId:air===4?soundId:undefined}),[mode,comparing,index,before,variant,air,autoAir,wear,reactivity,second,seed,airLevel,soundId]);
  const art=ATELIER[playArt?.index??index],visibleProfile=playArt?.morph??profile,displayName=playArt?playArt.morph.name:(variant.name),themeColor=orizonColor(visibleProfile,playArt?.index??index);
  const native=useRef<NativeMorph|null>(null),midi=useRef<PianoMidi|null>(null),stage=useRef<HTMLDivElement>(null),dance=useRef<Sunset|null>(null),pulse=useRef<Pulse>(calm()),take=useRef<Take|null>(null),takeTimer=useRef<number>(0),replaceId=useRef<string|null>(null),workRef=useRef(work),transport=useRef<AbortController|null>(null),playArtRef=useRef<{morph:Morph;mix:number;index:number}|null>(null),master=useRef<{piano?:PCM;raw:PCM;pcm:PCM|null;work:Work}|null>(null),sustainDown=useRef(false),pedalDown=useRef(false),generation=useRef(0),state=useRef({profile,mix,index,oscillate,period}),pedalGesture=useRef<PedalGesture|null>(null),gestureTick=useRef(0),held=useRef(new Set<number>());
  const armed=useRef(false);const connecting=useRef(false),autoConnect=useRef(true),midiSeenRef=useRef(false),disconnecting=useRef<Promise<void>>(Promise.resolve());
@@ -546,7 +547,7 @@ function App(){
  <label>Usure<Trace kind="grain" value={wear}/><input type="range" min="0" max="1" step=".01" value={wear} onChange={e=>setWear(+e.target.value)}/></label>
  <label>Réactivité<input type="range" min="0" max="1" step=".01" value={reactivity} onChange={e=>setReact(+e.target.value)}/></label>
  <label>Alchimie · seconde texture <select value={second} onChange={e=>setSecond(+e.target.value)}><option value={0}>Aucune</option>{grains.map((g,i)=><option key={g} value={i+1}>{g}</option>)}</select></label></div>}
-  {air>0?<><p>{hints[air]}</p><label>Présence<input type="range" min="0" max="1" step=".01" value={airLevel} disabled={busy} onChange={e=>setAirLevel(+e.target.value)}/></label>
+  {air>0?<><p>{hints[air]}</p><label>Volume de l’ambiance · {Math.round(airLevel*100)} %<input type="range" min="0" max={MAX_AIR} step=".01" value={airLevel} aria-valuetext={Math.round(airLevel*100)+" %"} disabled={busy} onChange={e=>setAirLevel(+e.target.value)}/></label>
   <small>Son envoyé à la sortie audio de ton appareil. Choisis le Yamaha comme sortie USB pour l’entendre sur le piano.</small></>:<p>Ajoute un fond sonore qui suit tes notes, sans utiliser le micro.</p>}</div>}
  {view==='pedal'&&<div className="pedal-options"><p>Garde la pédale enfoncée pour passer du piano à l’Orizon et revenir. Relâche pour garder le son. Au prochain appui, le mouvement s’inverse. Pour mieux entendre les notes ajoutées, augmente la présence dans Mon Labo, mode Chimiste.</p><label className="native-slider">Durée du trajet · {period} s<input aria-label="Durée aller de la morphose" type="range" min="2" max="20" value={period} onChange={e=>changePedalSpeed(Number(e.target.value))}/></label></div>}
  {view==='layout'&&<>
