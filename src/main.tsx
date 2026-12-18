@@ -125,6 +125,40 @@ function App(){
  const art=ATELIER[playArt?.index??index],visibleProfile=playArt?.morph??profile,displayName=playArt?playArt.morph.name:(variant.name),themeColor=orizonColor(visibleProfile,playArt?.index??index);
  const native=useRef<NativeMorph|null>(null),midi=useRef<PianoMidi|null>(null),stage=useRef<HTMLDivElement>(null),dance=useRef<Sunset|null>(null),pulse=useRef<Pulse>(calm()),take=useRef<Take|null>(null),takeTimer=useRef<number>(0),replaceId=useRef<string|null>(null),workRef=useRef(work),transport=useRef<AbortController|null>(null),playArtRef=useRef<{morph:Morph;mix:number;index:number}|null>(null),master=useRef<{piano?:PCM;raw:PCM;pcm:PCM|null;work:Work}|null>(null),sustainDown=useRef(false),pedalDown=useRef(false),generation=useRef(0),state=useRef({profile,mix,index,oscillate,period}),pedalGesture=useRef<PedalGesture|null>(null),gestureTick=useRef(0),held=useRef(new Set<number>());
  const armed=useRef(false);const connecting=useRef(false),autoConnect=useRef(true),midiSeenRef=useRef(false),disconnecting=useRef<Promise<void>>(Promise.resolve());
+ const [demo,setDemo]=useState(false),[song,setSong]=useState('satie'),[playing,setPlaying]=useState(false),[waiting,waitDemo]=useState(false),[failure,failDemo]=useState(''),[original,dry]=useState(false);
+ const player=useRef<Awaited<ReturnType<typeof import('./explorer').makePlayer>>|null>(null),ticket=useRef(0),imported=useRef<File|null>(null);
+ const midiPicker=useRef<HTMLInputElement>(null);
+ function exitDemo(){
+  ticket.current++;player.current?.dispose();player.current=null;
+  imported.current=null;setPlaying(false);setDemo(false);dry(false);waitDemo(false);
+ }
+ async function listen(source:string|File){
+  const id=++ticket.current;
+  waitDemo(true);failDemo('');setPlaying(false);dry(false);
+  try{
+   await unlock();
+   if(id!==ticket.current)return;
+   if(!player.current){
+    const module=await import('./explorer');
+    if(id!==ticket.current)return;
+    const instance=await module.makePlayer(padContext()!,signal);
+    if(id!==ticket.current){instance.dispose();return}
+    player.current=instance;
+   }
+   player.current.configure(state.current.profile,state.current.mix);
+   await player.current.load(source);
+   if(id!==ticket.current)return;
+   if(typeof source!=='string')imported.current=source;
+   setSong(typeof source==='string'?source:'local');setPlaying(true);
+  }catch(e){if(id===ticket.current)failDemo(e instanceof Error?e.message:'Lecture impossible.')}
+  finally{if(id===ticket.current)waitDemo(false)}
+ }
+ function explore(){
+  stop();setMessage('');setSong('satie');setView('play');expand(false);setImmersive(false);closeIntro();setDemo(true);void listen('satie');
+ }
+ function pauseDemo(){player.current?.pause();setPlaying(false)}
+ useEffect(()=>{if(demo)player.current?.configure(original?{...profile,air:0}:profile,original?0:mix)},[profile,mix,original,demo]);
+ const dryRef=useRef(false);dryRef.current=original;
  const viewRef=useRef(view);viewRef.current=view;state.current={profile,mix,index,oscillate,period};workRef.current=work;
  function applyTone(next:Morph){
    setUndoTone(null);
@@ -137,7 +171,7 @@ function App(){
  function noteOff(n:number){take.current?.off(n,performance.now());held.current.delete(n);native.current?.off(n);}
  function sustain(on:boolean){sustainDown.current=on;take.current?.pedal(on,performance.now());native.current?.sustain(on);dance.current?.sustain(on);}
  function resetNative(){cancelQueue();loop.current?.stop();listener.current?.clear();silence();armed.current=false;setRecording(false);pedalGesture.current=null;if(take.current)finishTake();transport.current?.abort();pedalDown.current=false;sustainDown.current=false;held.current.clear();pulse.current=calm();dance.current?.resetNotes();native.current?.panic();native.current=null;midiSeenRef.current=false;setMidiSeen(false);setConnectedName('');setReady(false);setOscillate(false);}
- function stop(){autoConnect.current=false;generation.current++;resetNative();const m=midi.current;midi.current=null;if(m)disconnecting.current=m.dispose();setLoading(false);setPorts({inputs:[],outputs:[]});setInput('');setOutput('');setManualPorts(false);setMessage('Piano déconnecté.');}
+ function stop(){exitDemo();autoConnect.current=false;generation.current++;resetNative();const m=midi.current;midi.current=null;if(m)disconnecting.current=m.dispose();setLoading(false);setPorts({inputs:[],outputs:[]});setInput('');setOutput('');setManualPorts(false);setMessage('Piano déconnecté.');}
  // Both the screen's continuous mode and the physical pedal use the same oscillator.
  function advancePedal(now:number){const g=pedalGesture.current;if(!g?.down)return g?.value??state.current.mix;const at=Math.max(now,gestureTick.current),elapsed=(at-gestureTick.current)/1000;gestureTick.current=at;const r=stepPedal(g,elapsed,state.current.period);g.phase=r.phase;g.value=r.value;return g.value;}
  function startPedal(){const now=performance.now();if(pedalGesture.current?.down)advancePedal(now);pedalGesture.current=pressPedal(state.current.mix,pedalGesture.current);gestureTick.current=now;}
@@ -146,7 +180,7 @@ function App(){
  function changePedalSpeed(v:number){if(pedalGesture.current?.down)advancePedal(performance.now());setPeriod(v);state.current.period=v;}
  function manual(v:number){pedalGesture.current=null;setOscillate(false);setMix(v);}
  useEffect(()=>{const el=stage.current;if(!el)return;let d:Sunset|null=null;try{d=new Sunset(el);d.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{setMessage('Animation indisponible : le piano reste jouable.');}dance.current=d;const resize=()=>d?.resize(el.clientWidth||1,el.clientHeight||1),ro=new ResizeObserver(resize);ro.observe(el);resize();let raf=0,last=performance.now();
- const frame=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;const s=state.current;const playback=playArtRef.current;let x=playback?.mix??s.mix;if(pedalGesture.current?.down&&!transport.current){x=advancePedal(now);if(Math.abs(x-s.mix)>.001)setMix(x);}
+ const frame=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;const s=state.current;const playback=playArtRef.current;let x=dryRef.current?0:playback?.mix??s.mix;if(pedalGesture.current?.down&&!transport.current){x=advancePedal(now);if(Math.abs(x-s.mix)>.001)setMix(x);}
 
  const p=pulse.current;p.energy*=Math.exp(-dt*1.25);p.density*=Math.exp(-dt*.75);
  const level=p.energy;
@@ -156,7 +190,7 @@ function App(){
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setImmersive(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  useEffect(()=>{if(!busy&&ready&&!chopping&&view!=="loop")configureAir(profile);},[profile,busy,ready,awake,chopping,view]);
  useEffect(()=>{if(transport.current)return;native.current?.configure(profile,mix);take.current?.configure(profile,mix,performance.now());},[profile,mix,ready]);
- useEffect(()=>{const hide=()=>{if(document.hidden)stop();};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
+ useEffect(()=>{const hide=()=>{if(document.hidden){if(player.current)pauseDemo();else stop();}};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
  function handleMidi(d:Uint8Array){if(!native.current||transport.current)return;const e=decodePianoMessage(d);if(!e)return;
   if(viewRef.current==='loop'&&loop.current?.midi(e))return;
   if(e.kind==='on'){if(!midiSeenRef.current){midiSeenRef.current=true;setMidiSeen(true);}noteOn(e.note,e.velocity);listener.current?.on(e.note,e.velocity);}
@@ -227,7 +261,7 @@ function App(){
    silence();freezePedal();setOscillate(false);pedalGesture.current=null;setAwake(true);navigate('loop');
   }catch{setAudioError('Sortie audio indisponible.')}
  }
- function navigate(next:View){if(busy||readingSound)return;setChopping(false);if(next==='edition'&&recording){if(held.current.size||sustainDown.current){setWorkMessage('Relâche les touches et la pédale pour quitter le jeu.');return;}finishTake();}setReference(null);setView(next);setImmersive(false);}
+ function navigate(next:View){if(demo&&next==="usb")stop();if(busy||readingSound)return;setChopping(false);if(next==='edition'&&recording){if(held.current.size||sustainDown.current){setWorkMessage('Relâche les touches et la pédale pour quitter le jeu.');return;}finishTake();}setReference(null);setView(next);setImmersive(false);}
  function replace(id:string){replaceId.current=id;setReplaceLabel(workRef.current.clips.find(c=>c.id===id)?.name??'Clip');setView('play');setWorkMessage('Joue pour réenregistrer cette trace, puis conserve-la. L’ancienne version reste dans Annuler.');}
  function panicSound(){silence();native.current?.panic();held.current.clear();sustainDown.current=false;dance.current?.resetNotes();pulse.current=calm();}
  function applyEvent(e:Event){if(e.kind==='setting'){const i=Math.max(0,MORPHS.findIndex(m=>m.id===e.morph.id));const v={morph:e.morph,mix:e.mix,index:i};playArtRef.current=v;setPlayArt(v);native.current?.configure(e.morph,e.mix);}else if(e.kind==='on')noteOn(e.n,e.v);else if(e.kind==='off')noteOff(e.n);else if(e.kind==='pedal')sustain(e.on);else if(e.kind==='boundary'){sustain(false);for(const n of held.current)noteOff(n);}}
@@ -282,7 +316,7 @@ function App(){
  async function exportMP3(original=false){const source=master.current;const m=source&&{pcm:original?source.raw:source.pcm,work:{...source.work,title:source.work.title+(source.piano?(source.raw===source.piano?' - piano seul':' - avec ambiance'):'')+(original?' original':' sublimé')}};if(!m?.pcm||transport.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setEncoding(true);setWorkMessage('Encodage MP3…');let worker:Worker|null=null;try{const blob=await new Promise<Blob>((resolve,reject)=>{if(controller.signal.aborted){reject(new DOMException('Interrompu','AbortError'));return;}worker=new Worker(import.meta.env.BASE_URL+'mp3.worker.js',{type:'module'});worker.onmessage=e=>{if(e.data.error)reject(Error(e.data.error));else if(e.data.blob)resolve(e.data.blob);else if(e.data.progress!==undefined)setWorkMessage('MP3 · '+Math.round(e.data.progress*100)+' %');};worker.onerror=()=>reject(Error('Encodeur MP3 indisponible.'));controller.signal.addEventListener('abort',()=>reject(new DOMException('Interrompu','AbortError')),{once:true});const channels=m.pcm!.channels.map(c=>c.slice());worker.postMessage({rate:m.pcm.rate,channels},channels.map(c=>c.buffer));});download(blob,fileTitle(m.work.title)+'.mp3');setWorkMessage('MP3 exporté.');}catch(e){setWorkMessage(String(e));}finally{(worker as Worker|null)?.terminate();transport.current=null;setBusy(false);setEncoding(false);}}
  async function exportVideo(original=false){const source=master.current;const m=source&&{pcm:original?source.raw:source.pcm,work:{...source.work,title:source.work.title+(source.piano?(source.raw===source.piano?' - piano seul':' - avec ambiance'):'')+(original?' original':' sublimé')}};if(!m?.pcm||transport.current)return;const controller=new AbortController();transport.current=controller;setBusy(true);setEncoding(true);setWorkMessage('Rendu vidéo…');try{const result=await renderFilm(m.pcm,m.work.clips,m.work.title,controller.signal,setPosition);download(result.blob,fileTitle(m.work.title)+'.'+result.ext);setWorkMessage(result.ext==='mp4'?'MP4 exporté.':'WebM exporté : MP4 non proposé par cet encodeur.');}catch(e){setWorkMessage(String(e));}finally{transport.current=null;setBusy(false);setEncoding(false);setPosition(0);}}
  function saveStudy(){if(studies.length>=40){setNotice('Collection pleine : libère un emplacement avant de conserver.');return;}const name=studyName.trim()||(custom?'Orizon '+String(studies.length+1).padStart(2,'0'):variant.name+' · '+String(studies.length+1).padStart(2,'0'));setStudies(prev=>[{id:crypto.randomUUID(),name:name.slice(0,40),morph:{...profile,name},mix},...prev].slice(0,40));setStudyName('');setNotice('Orizon ajouté à ta constellation.');}
- function chooseBase(i:number){if(busy)return;
+ function chooseBase(i:number){if(busy)return;dry(false);
  if(i<12&&air>=5){silence();setAir(0)}
  if(i>=12&&air>0&&air<4){silence();setAir(0)}
  restartGuide();setReference(null);setUndoTone(null);setStudyName("");setCustom(null);setIndex(i);if(!state.current.mix)manual(.65);return true;}
@@ -354,19 +388,29 @@ function App(){
  studio:<button onClick={()=>navigate('edition')}>Mes prises · {work.clips.length}</button>,
  pins:pinned.length?<div className="pins">{pinned.map(x=><button key={x.id} onClick={x.run}>{x.name}</button>)}</div>:null
  };
- return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos account={account} update={setAccount} resume={!first} current={displayName} world={world} recording={recording} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{chooseBase(start);closeIntro()}} close={closeIntro}/>}
- <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>setIntro(true)} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{ready?'MIDI connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
+ return <main className={"morph-app atelier-app "+(immersive?"immersive ":"")+"instrument console "+(world?"patine ":"prisme ")+(awakePanel?"awake":"asleep")} onPointerDownCapture={wake} onFocusCapture={wake} style={{"--edition":themeColor} as React.CSSProperties}> {intro&&<Cosmos explore={!ready&&!recording&&!busy?explore:undefined} account={account} update={setAccount} resume={!first} current={displayName} world={world} recording={recording} ready={ready} name={connectedName} status={message} scan={()=>void scan()} choose={start=>{chooseBase(start);closeIntro()}} close={closeIntro}/>}
+ <header className="atelier-header"><button className="signature" disabled={busy} onClick={()=>{if(demo)stop();setIntro(true)}} aria-label="Retour à l’accueil pianOrizon"><span>pian<em>O</em>rizon<sup>•°</sup></span><small className="home-caption">Accueil</small></button><button className="link-usb" onClick={()=>navigate('usb')}><i className={ready?'on':''}/>{ready?'MIDI connecté':'Connecter'}</button><button className="quiet" hidden={view!=="play"} onClick={()=>setImmersive(v=>!v)} aria-pressed={immersive}>{immersive?"Quitter":"Immersion"}</button>
  </header>
- {!ready&&!immersive&&<button className="requirements" onClick={()=>navigate('usb')}>
+ {!demo&&!ready&&!immersive&&<button className="requirements" onClick={()=>navigate('usb')}>
  <span><strong>Matériel requis</strong> · Piano avec MIDI USB et interface audio USB intégrée</span><span>Vérifier ›</span></button>}
- {!immersive&&!navigator.requestMIDIAccess&&<p role="alert">Web MIDI indisponible ici. Ouvre cette page dans un navigateur compatible sur un appareil prenant en charge le MIDI USB.</p>}
+ {!demo&&!immersive&&!navigator.requestMIDIAccess&&<p role="alert">Web MIDI indisponible ici. Ouvre cette page dans un navigateur compatible sur un appareil prenant en charge le MIDI USB.</p>}
  {air>0&&<button className="audio-wake" hidden={awake} onClick={e=>{if(air===4){navigate("sky");void selectSound(soundId);return;}void unlock().then(()=>{configureAir(profile);setAwake(true)}).catch(()=>navigate('sky'))}}>Activer {skies[air]}</button>}
- {view==='play'&&nav}
+ {view==='play'&&!demo&&nav}
+ {demo&&<section className="demo-bar" aria-label="Explorer">
+ <div><button disabled={waiting} aria-label={playing?'Pause':'Lecture'} onClick={()=>{if(playing)pauseDemo();else if(failure||!player.current)void listen(song==='local'?imported.current!:song);else{player.current.play();setPlaying(true)}}}>{waiting?'…':<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d={playing?'M3 2h3v12H3zM10 2h3v12h-3z':'M3 1l11 7-11 7z'}/></svg>}</button>
+ <select aria-label="Morceau" value={song} disabled={waiting} onChange={e=>void listen(e.target.value==='local'?imported.current!:e.target.value)}>
+ <option value="satie">Gymnopédie nº 1 · Satie</option><option value="beethoven">Lettre à Élise · Beethoven</option>
+ {imported.current&&<option value="local">{imported.current.name}</option>}</select>
+ <button disabled={waiting} onClick={()=>midiPicker.current?.click()}>＋ MIDI</button>
+ <input hidden ref={midiPicker} type="file" accept=".mid,.midi,audio/midi" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void listen(f)}}/>
+ </div>
+ {failure?<small role="alert">{failure}</small>:<small role="status">{waiting?'Préparation du piano…':'Explorer•° · Piano simulé · MIDI traité sur cet appareil'}</small>}
+ </section>}
  <div className="sun-panel">
  <div className="stage sculpture-stage" ref={stage}>
  <Crown index={index%12} mix={mix} select={n=>chooseBase(world+n)} change={manual} edit={modify} immerse={()=>setImmersive(v=>!v)} disabled={busy||intro||view!=='play'} wake={wake}/>
- <button className="world" disabled={busy} onClick={()=>setIntro(true)}>{world?'PATINE':'PRISME'}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
- <output className="mix-value">{Math.round((playArt?.mix??mix)*100)} %</output>
+ <button className="world" disabled={busy} onClick={()=>{if(demo){dry(false);chooseBase(world?0:12)}else setIntro(true)}}>{world?'PATINE':'PRISME'}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
+ <output className="mix-value">{Math.round((original?0:playArt?.mix??mix)*100)} %</output>
  </div>
  <div className="sun-title">
  <button aria-label="Orizon précédent" disabled={busy} onClick={()=>chooseBase(world+(index+11)%12)}>‹</button>
@@ -380,15 +424,21 @@ function App(){
  {sounds.map(x=><option key={x.id} value={x.id}>{queued===x.id?'Ensuite · ':''}{soundName(x.id)}</option>)}</select>
  {queued?<button onClick={cancelQueue}>Annuler</button>:sounds.length>1&&<button disabled={busy||readingSound} aria-label="Boucle suivante" onClick={()=>void queueSound(sounds[(sounds.findIndex(x=>x.id===soundId)+1)%sounds.length].id)}>›</button>}
  </div>}
- <div className="sun-tools">
+ {demo?<div className="demo-controls">
+ <input aria-label="Morphose" type="range" min="0" max="1" step=".01" value={original?0:mix} onChange={e=>{dry(false);manual(Number(e.target.value))}}/>
+ <div><button onClick={()=>navigate('sky')}>Ambiance</button>
+ <button aria-pressed={original} onClick={()=>dry(!original)}>{original?'Retour au O•°':'Piano seul'}</button>
+ <button onClick={()=>navigate('library')}>Mes O•°</button></div>
+ <small>Glisse sur le soleil pour changer d’O•°</small>
+ </div>:<div className="sun-tools">
  <button disabled={busy} onClick={()=>navigate('sky')}>{air&&air!==4?skies[air]:'Ambiance'}</button>
  <Recorder active={recording} disabled={busy} start={started} notes={bars} press={()=>ready?record():navigate('usb')}/>
  <button aria-expanded={expanded} onClick={()=>{if(immersive)setImmersive(false);expand(!expanded);if(!expanded)requestAnimationFrame(()=>document.querySelector('.deck')?.scrollIntoView({block:'center'}))}}>{expanded?'Réduire':'Commandes'}</button>
- </div>
- {pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
+ </div>}
+ {!demo&&pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
  </div>
  <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing||view==='loop'} mode={mode} compare={compare}/>
- {expanded&&<><details><summary>Gestes du soleil</summary><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p></details>
+ {!demo&&expanded&&<><details><summary>Gestes du soleil</summary><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p></details>
  <section className="deck">
  {layout.order.map(k=>k!=='record'&&layout.show.includes(k)&&widgets[k]&&<div key={k} className={'tile '+(layout.wide.includes(k)?'wide':'')}>{widgets[k]}</div>)}
  </section>
@@ -398,7 +448,7 @@ function App(){
  </>}
  {workMessage&&!recording&&<p className="console-status" role="status">{workMessage}</p>}
  <dialog ref={dialog} className="sheet" aria-label={titles[view]} onCancel={e=>{e.preventDefault();navigate('play')}} onClick={e=>{if(e.target===e.currentTarget&&!busy){const b=e.currentTarget.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)navigate('play')}}}>
- <div className="sheet-title"><button disabled={busy} className="go-home" aria-label="Accueil" onClick={()=>{if(!readingSound){navigate('play');setIntro(true)}}}>⌂</button><h2>{titles[view]}</h2><button aria-label="Fermer" disabled={busy} onClick={()=>navigate('play')}>×</button></div>
+ <div className="sheet-title"><button disabled={busy} className="go-home" aria-label="Accueil" onClick={()=>{if(!readingSound){navigate('play');if(demo)stop();setIntro(true)}}}>⌂</button><h2>{titles[view]}</h2><button aria-label="Fermer" disabled={busy} onClick={()=>navigate('play')}>×</button></div>
  <div className="sheet-body">
  {view==='edition'&&!busy&&<div className="pins"><button onClick={()=>{if(!ready){navigate('usb');return;}navigate('play');record()}}>{ready?'● Nouvelle impro':'Connecter le piano'}</button></div>}
  {view==='usb'&&<>
@@ -436,7 +486,7 @@ function App(){
   return ok;
  }}/>}
  {view==='sky'&&!chopping&&<div className="sky">
- <div className="work-actions"><button className="primary" disabled={busy||recording||readingSound} onClick={()=>void openLoop()}>◎ Looper•°</button>
+ <div className="work-actions"><button className="primary" hidden={demo} disabled={busy||recording||readingSound} onClick={()=>void openLoop()}>◎ Looper•°</button>
  <button disabled={readingSound} onClick={()=>filePicker.current?.click()}>＋ WAV ou MP3</button></div>
  {sounds.length>0&&<Playlist sounds={sounds} disabled={readingSound||recording} save={async file=>{const ok=await selectSound('',file);if(ok)navigate('play');return ok}}/>}
  {recording&&<small>Termine ta prise MIDI pour accéder au looper.</small>}
@@ -531,7 +581,7 @@ function App(){
  <button className="primary" onClick={()=>navigate('play')}>Jouer</button></div>
  {notice&&<p role="status">{notice}</p>}</div>
  {(view==="edition")&&<WorkPanel key="work" goPlay={()=>navigate("play")} selected={selected} choose={id=>{select(id);invalidateMaster();setWorkMessage("");}} work={work} studies={studies} change={changeWork} undo={undo} canUndo={history.length>0} ready={ready} busy={busy} recording={recording} play={run} stop={cancelTransport} replace={replace} position={position} message={workMessage} hasMaster={masterReady} masterInfo={masterInfo} restoring={restoring} studio={masterReady&&master.current&&<Studio mix={selectMix} hasAir={master.current.work.clips[0].settings.some(x=>!!x.morph.air)} separate={!!master.current.piano} key={master.current.work.clips[0].id+String(master.current.raw.pianoOnly)} id={master.current.work.clips[0].id} raw={master.current.raw} busy={busy} live={live} start={liveListen} stop={cancelTransport} ready={processedReady} clear={()=>{if(master.current)master.current.pcm=null;setProcessedReady(false);setWorkMessage('');}} render={prepareMaster} hear={()=>void listenMaster(false)} save={(f,original)=>void (f==='MP3'?exportMP3(original):f==='Vidéo'?exportVideo(original):exportMaster(original))}/>} encoding={encoding}/>}
- </div>{tabs.some(v=>v===view)&&nav}</dialog>
+ </div>{!demo&&tabs.some(v=>v===view)&&nav}</dialog>
  </main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -301,7 +301,7 @@ export class NativeMorph{
  private index=0;
  private pedal=false;
  private used=[false,false];
- constructor(midi:PianoMidi,response?:(n:number,v:number)=>void){
+ constructor(midi:Pick<PianoMidi,'send'>,response?:(n:number,v:number)=>void){
    const channels=[8,9,11,12,13,14];
    const alternate={send:(d:number[])=>{
      const channel=channels[(d[0]&15)-1];

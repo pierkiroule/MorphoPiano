@@ -104,3 +104,14 @@ body:has(.patine){background:radial-gradient(ellipse at 50% 25%,#2b1f18,#100d0b 
  .console .now-loop{position:absolute;z-index:5;left:8px;top:15%;max-width:28%;background:#101015ef}
  .console .sun-panel:has(.now-loop) .world{display:none}
 }
+.foyer .home-wrap .quick-sound.explore-start{justify-content:center;flex-wrap:wrap;width:100%;margin:4px auto;color:var(--ink);border:1px solid #ffffff24;border-radius:20px;padding:8px;font-size:13px}
+.explore-start b{color:var(--edition)}
+.console .demo-bar,.console .demo-controls{width:min(94%,440px);margin:8px auto;text-align:center}
+.demo-bar>div,.demo-controls>div{display:flex;align-items:center;justify-content:space-between;border:1px solid #ffffff20;background:#ffffff08;border-radius:26px;padding:0 6px}
+.console .demo-bar button,.console .demo-controls button{min-width:44px;min-height:44px;color:var(--edition);font-size:14px;padding:5px 9px;border:none;background:none;white-space:nowrap}
+.demo-bar select{color:var(--ink);background:transparent;font:14px system-ui;min-width:0;flex:1;border:0;height:44px;text-overflow:ellipsis}
+.demo-bar option{background:#18181c}
+.demo-bar small,.demo-controls small{display:block;color:#b9b8bf;font:12px system-ui;margin:6px auto}
+.demo-controls input{width:88%;height:32px;accent-color:var(--edition)}
+.console .demo-controls [aria-pressed=true]{background:var(--edition);color:#111;border-radius:22px}
+.console:has(.demo-bar):not(.immersive) .sun-panel .stage{height:clamp(212px,38dvh,470px)}
