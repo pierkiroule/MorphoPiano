@@ -88,7 +88,7 @@ export function WorkPanel(p:Props){
  {clip.settings.some(x=>x.morph.air)&&<button disabled={lock} onClick={()=>void exportAir()}>WAV de l’ambiance</button>}
  </div><small>Export séparé sans entrée audio. Le MIDI contient les notes et le sustain. Pour conserver le son réel des O°, utilise la capture audio USB.</small>
 </details>}
-  <details><summary>Mes sauvegardes</summary><div className="work-actions">
+  <details><summary>Conserver · prises MIDI et O•°</summary><div className="work-actions">
  <button disabled={lock||!clip} onClick={()=>download(new Blob([JSON.stringify(work)],{type:'application/json'}),'Improvisations.morpho.json')}>Sauvegarder avec les Orizons</button>
  <button disabled={lock} onClick={()=>file.current?.click()}>Restaurer</button><input ref={file} type="file" accept=".json" hidden onChange={e=>void importWork(e.target.files?.[0])}/>
  {clip&&<button disabled={lock} onClick={()=>{if(confirm('Supprimer cette prise ?')){void archive(clip.id,null).catch(()=>setNotice("Suppression audio impossible."));localStorage.removeItem("pianorizon-recipe-"+clip.id);change({...work,clips:work.clips.filter(c=>c.id!==clip.id)});p.choose('');}}}>Supprimer cette prise</button>}

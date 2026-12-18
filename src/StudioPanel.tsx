@@ -1,3 +1,4 @@
+import {Waves} from './Console';
 import {inspectAudio,dbPeak} from './quality';
 import React,{useEffect,useRef,useState} from 'react';
 import {automatic,level,effective,modes,type Recipe,type Listen} from './studio';
@@ -15,7 +16,7 @@ export function Studio(p:Props){
  const lock=p.busy&&!p.live;
  const input=React.useMemo(()=>p.raw.input??inspectAudio(p.raw.channels),[p.raw]);
  const formats=(original:boolean)=><div className="work-actions">{['WAV 24 bits','MP3','Vidéo'].map(f=><button key={f} disabled={p.busy} onClick={()=>p.save(f,original)}>{f}</button>)}</div>;
- return <div className="master-step"><h3>Ma prise audio</h3>
+ return <div className="master-step"><h3>Ma prise audio</h3><Waves pcm={p.raw}/>
  {p.separate&&p.hasAir&&<>
  <div className="work-actions" role="group" aria-label="Contenu de l’export">
  {[false,true].map(withAir=><button key={String(withAir)} disabled={p.busy} aria-pressed={withAir!==p.raw.pianoOnly} className={withAir!==p.raw.pianoOnly?'selected':''} onClick={()=>{if(withAir===p.raw.pianoOnly)p.mix(withAir)}}>{withAir?'Piano + ambiance':'Piano seul'}</button>)}
@@ -26,8 +27,8 @@ export function Studio(p:Props){
  <span>G {dbPeak(input.left)}{input.image!=='Mono'&&'   /   D '+dbPeak(input.right)}</span></div>
  {['Mono','Double mono','Canal manquant'].includes(input.image)&&<small>Vérifie l’entrée du piano. Horizon ajoute une réverbération stéréo sans recréer les canaux manquants.</small>}
  <button className="primary" disabled={lock} onClick={()=>p.live?p.stop():p.start(params)}>{p.live?'Arrêter l’écoute':dry?'Écouter l’original':'Préécouter le traitement'}</button>
- <details><summary>Exporter sans mastering{p.separate?(p.raw.pianoOnly?" · piano seul":" · avec ambiance"):""}</summary>{formats(true)}</details>
- {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer le son</button>:<>
+ <details><summary>Exporter l’original{p.separate?(p.raw.pianoOnly?" · piano seul":" · avec ambiance"):""}</summary>{formats(true)}</details>
+ {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer</button>:<>
  <div className="work-actions">{['Original','Sublimé'].map((name,i)=><button key={name} disabled={lock} aria-pressed={dry===(i===0)} className={dry===(i===0)?'selected':''} onClick={()=>A(i===0)}>{name}</button>)}</div>
  <div className="master-presets">{Object.entries(modes).map(([name,label])=><button key={name} disabled={lock} aria-pressed={r.mode===name} onClick={()=>update(automatic(p.raw,name,r.amount))}><strong>{name}</strong><small style={{display:'block',marginTop:5}}>{label}</small></button>)}</div>
  <label>Intensité · {r.amount} %<input type="range" min="0" max="100" disabled={lock} value={r.amount} onChange={e=>update({...r,amount:+e.target.value})}/></label>
