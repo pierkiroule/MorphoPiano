@@ -1,3 +1,5 @@
+import {StepGrid} from './StepGrid';
+import {activePads,stepTime} from './sequence';
 import React,{useEffect,useRef,useState,useMemo} from 'react';
 import {padAt,editPad,renderPad,type Pad,buildKit,clamp,readKit,renderBar,type Kit} from './chop';
 import {download,wav24} from './edition';
@@ -52,8 +54,8 @@ export function Chopper({b,id,c,name,useLoop,leave}:Props){
    const tick=()=>{
      if(next<c.currentTime-.1)next=c.currentTime+.01;
      while(next<c.currentTime+.065){
-       current.current.rows.forEach((m,p)=>{if(m&(1<<i))strike(p,next)});
-       mark(i);next+=15/current.current.bpm;i=(i+1)%16;
+       activePads(current.current.rows,i).forEach(p=>strike(p,next));
+       mark(i);next+=stepTime(current.current.bpm);i=(i+1)%16;
      }
    };
    tick();timer.current=window.setInterval(tick,20);
@@ -121,8 +123,9 @@ export function Chopper({b,id,c,name,useLoop,leave}:Props){
   <button onClick={tap}>Taper le tempo</button><button onClick={()=>set({...kit,rows:kit.rows.map(()=>0)})}>Vider</button>
   <button onClick={()=>set({...kit,rows:kit.rows.map((_,i)=>1<<(2*i))})}>Dans l’ordre</button></div>
   <p>Active les cases pour placer les frappes. Plusieurs pads peuvent jouer ensemble.</p>
-  <div className="steps">{kit.rows.map((row,i)=><div key={i}><button className="rowpad" onClick={()=>{select(i);strike(i,c.currentTime)}}>P{i+1}</button>
-   {Array.from({length:16},(_,j)=><button key={j} className={j===step?'now':''} aria-label={'Pad '+(i+1)+' pas '+(j+1)} aria-pressed={!!(row&(1<<j))} onClick={()=>{select(i);set({...kit,rows:kit.rows.map((r,k)=>k===i?r^(1<<j):r)})}}/>)}</div>)}</div>
+  <StepGrid labels={kit.rows.map((_,i)=>'Pad '+(i+1))} steps={16} cursor={step}
+   preview={i=>{select(i);strike(i,c.currentTime)}} value={(i,j)=>kit.rows[i]&(1<<j)?100:0}
+   tap={(i,j)=>{select(i);set({...kit,rows:kit.rows.map((r,k)=>k===i?r^(1<<j):r)})}}/>
   <small>Kit mémorisé sur cet appareil. Fais défiler la grille pour voir les 16 pas.</small>
   <p>La boucle WAV rejoint Mes sons et démarre à la première note du piano.</p>
   {error&&<p role="alert">{error}</p>}

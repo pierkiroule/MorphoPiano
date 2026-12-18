@@ -8,6 +8,10 @@ export type Part=Hit|Note;
 export const isNote=(x:Part):x is Note=>'note' in x;
 export class LoopSet{
  drums=false;
+ lengths=[0,0,0];
+ target=0;
+ cycle(i:number){return this.lengths[i]||this.period}
+ get window(){return this.target||this.period||limit}
  padKeys=new Set<number>();
  route(note:number,down:boolean){
   if(!down)return this.padKeys.delete(note);
@@ -24,15 +28,15 @@ export class LoopSet{
    prev.part.duration=Math.max(.015,t-prev.at);
    this.sounding.delete(n);
   }
-  if(!v||this.drums||this.start===null||t-this.start>=(this.period||limit)||this.pending.length>=512)return;
-  const part={note:n,velocity:v,time:this.period?this.phase(t):t-this.start,duration:0};
+  if(!v||this.drums||this.start===null||t<this.start||t-this.start>=this.window||this.pending.length>=512)return;
+  const part={note:n,velocity:v,time:!this.target&&this.period?this.phase(t):t-this.start,duration:0};
   this.sounding.set(n,{part,at:t,released:false});this.pending.push(part);
  }
  damper(t:number,on:boolean){
   this.sustain=on;
   if(!on)for(const [n,x] of this.sounding)if(x.released)this.note(t,n,0);
  }
- cancel(){this.pending=[];this.start=null;this.sounding.clear();this.drums=false}
+ cancel(){this.target=0;this.pending=[];this.start=null;this.sounding.clear();this.drums=false}
  get hasDrums(){return this.tracks.some(a=>a.some(x=>!isNote(x)))}
 
  tracks:Part[][]=[[],[],[]];
@@ -46,26 +50,28 @@ export class LoopSet{
  pending:Part[]=[];
  get active(){return this.start!==null}
  phase(t:number){return this.period?((t-this.origin)%this.period+this.period)%this.period:0}
- arm(t:number){
+ arm(t:number,target=0){
   if(this.active||this.tracks[this.selected].length)return false;
-  this.start=t;this.pending=[];
+  this.start=t;this.target=target;this.pending=[];
   if(!this.running){this.origin=t;this.running=true}
   return true;
  }
  hit(t:number,pad:number,velocity:number,buffer:AudioBuffer){
-  if(this.start===null||t-this.start>=(this.period||limit)||this.pending.length>=512)return;
-  this.pending.push({time:this.period?this.phase(t):t-this.start,pad,velocity,buffer});
+  if(this.start===null||t<this.start||t-this.start>=this.window||this.pending.length>=512)return;
+  this.pending.push({time:!this.target&&this.period?this.phase(t):t-this.start,pad,velocity,buffer});
  }
  close(t:number){
   if(this.start===null)return false;
-  const duration=Math.min(this.period||limit,t-this.start);
-  if(!this.period&&duration<.35)return false;
+  const duration=Math.min(this.window,t-this.start);
+  if(this.target&&duration+.00001<this.target||!this.period&&duration<.35)return false;
   for(const x of this.sounding.values())x.part.duration=Math.max(.015,this.start+duration-x.at);
   this.sounding.clear();
   this.drums=false;
   this.start=null;
-  if(!this.pending.length){if(!this.period)this.running=false;return false}
-  if(!this.period){this.period=duration;this.origin=t}
+  if(!this.pending.length){this.target=0;if(!this.period)this.running=false;return false}
+  if(this.target){
+   this.lengths[this.selected]=this.target;this.period=Math.max(...this.lengths);this.target=0;
+  }else if(!this.period){this.period=duration;this.origin=t}
   this.tracks[this.selected]=this.pending;
   this.pending=[];
   const next=this.tracks.findIndex(a=>!a.length);
@@ -74,6 +80,7 @@ export class LoopSet{
  }
  stop(){this.cancel();this.running=false}
  clear(i:number){
+  if(this.lengths[i]){this.lengths[i]=0;this.period=Math.max(...this.lengths)}
   this.tracks[i]=[];this.muted[i]=false;this.selected=i;
   if(!this.tracks.some(a=>a.length)){this.stop();this.period=0}
  }
@@ -124,7 +131,10 @@ export function mixTracks(set:LoopSet,rate:number){
  const frames=Math.round(set.period*rate),channels=[new Float32Array(frames),new Float32Array(frames)];
  set.tracks.forEach((track,i)=>{
   if(set.muted[i]||!track.length)return;
-  renderTrack(track,set.period,rate).forEach((a,k)=>{for(let j=0;j<frames;j++)channels[k][j]+=a[j]*set.volume[i]});
+  const cycle=set.cycle(i);
+  renderTrack(track,cycle,rate).forEach((a,k)=>{
+   for(let j=0;j<frames;j++)channels[k][j]+=a[j%a.length]*set.volume[i]
+  });
  });
  let peak=0;for(const a of channels)for(const x of a)peak=Math.max(peak,Math.abs(x));
  if(!peak)throw Error('Toutes les pistes sont silencieuses.');
@@ -156,7 +166,8 @@ export class PianoLayers{
   }
   for(const x of notes){
    const first=s.origin+x.time;
-   const due=first+Math.ceil((t-first-.015)/s.period)*s.period;
+   const period=s.cycle(i);
+   const due=first+Math.ceil((t-first-.015)/period)*period;
    this.next.set(x,due);
   }
  }
@@ -167,11 +178,12 @@ export class PianoLayers{
    for(const x of parts){
     if(!isNote(x))continue;
     const due=this.next.get(x);if(due===undefined||due>t)continue;
-    this.next.set(x,due+(1+Math.floor((t-due)/s.period))*s.period);
+    const period=s.cycle(i);
+    this.next.set(x,due+(1+Math.floor((t-due)/period))*period);
     if(s.muted[i]||!s.volume[i]||t-due>.1)continue;
     if(this.current.has(x.note))this.release(x.note);
     this.send([158,x.note,Math.max(1,Math.round(x.velocity*s.volume[i]))]);
-    this.current.set(x.note,{i,end:due+Math.min(s.period,x.duration)});
+    this.current.set(x.note,{i,end:due+Math.min(period,x.duration)});
    }
   });
  }
