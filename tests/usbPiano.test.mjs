@@ -59,3 +59,17 @@ test('MIDI clip retains a pedal-driven morph return after the final note',async(
  const t=new Take(MORPHS[0],0,0);t.on(60,90,0);t.configure(MORPHS[0],.8,400);t.off(60,500);t.configure(MORPHS[0],.35,1000);t.configure(MORPHS[0],0,1800);
  const c=t.finish(6000);assert.equal(c.settings.at(-1).mix,0);assert.ok(c.duration>=1800&&c.duration<3000);
 });
+import {reliefInputs} from '../src/usbPiano.ts';
+test('Relief resolves anonymous USB audio and shares Studio preference',()=>{
+ const a={deviceId:'a',label:'USB Audio Device'},b={deviceId:'b',label:'USB Audio CODEC'};
+ assert.equal(reliefInputs([a]).selected,a);
+ assert.equal(reliefInputs([a,b]).selected,null);
+ assert.equal(reliefInputs([a,b],'b').selected,b);
+ assert.equal(reliefInputs([a,{deviceId:'c',label:'Yamaha CLP-825'}]).selected.deviceId,'c');
+});
+test('Relief ignores phone, default route, headset and USB microphones even if saved',()=>{
+ for(const label of ['Built-in Mic','Microphone USB','USB headset','USB webcam','USB Mic','Bluetooth USB','']){
+  assert.equal(reliefInputs([{deviceId:'a',label}],'a').selected,null);
+ }
+ assert.equal(reliefInputs([{deviceId:'default',label:'USB Audio'}]).selected,null);
+});

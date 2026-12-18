@@ -51,3 +51,14 @@ export function choosePianoAudio<T extends {deviceId:string;label:string}>(ports
  const precise=match.filter(p=>/\bclp[\s_-]*825\b/i.test(p.label));const list=precise.length?precise:match;
  return list.length===1?list[0]:null;
 }
+
+// Live monitoring must never fall back to the phone's microphone.
+export function reliefInputs<T extends {deviceId:string;label:string}>(ports:T[],preferred=''){
+ const eligible=ports.filter(p=>p.deviceId&&!['default','communications'].includes(p.deviceId)
+  &&p.label&&!/built[ -]?in|internal|intégré|webcam|headset|earbuds|bluetooth|casque|speakerphone|caméra|phone mic/i.test(p.label)
+  &&(!/mic(ro(phone)?)?\b/i.test(p.label)||/clp[ _-]*825|clavinova|digital[ _-]*piano/i.test(p.label))
+  &&(/usb|piano|clavinova|clp[ _-]*825|yamaha/i.test(p.label)));
+ const saved=eligible.find(p=>p.deviceId===preferred);
+ const named=choosePianoAudio(eligible);
+ return {eligible,selected:saved??named??(eligible.length===1?eligible[0]:null)};
+}

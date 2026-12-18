@@ -1,16 +1,17 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {discoverInputs} from './edition';
 import {openPianoInput} from './usbCapture';
-import {choosePianoAudio} from './usbPiano';
+import {choosePianoAudio,reliefInputs} from './usbPiano';
 import {SoundCheck,roomImpulse,reliefSettings} from './reliefEngine';
 import './relief.css';
 
-type Session={abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
+type Session={inputId?:string;abort:AbortController;ctx:AudioContext;stream?:MediaStream;node?:AudioWorkletNode;
  short?:GainNode;long?:GainNode;out?:GainNode;timer?:number;ready?:boolean};
 const help='Sur le CLP‑825, maintiens DEMO/SONG et PIANO/VOICE, puis appuie sur Do6 pour couper le retour audio. Recommence à faible volume et garde le silence après la note.';
 export function Relief({index,mix}:{index:number;mix:number}){
  const ref=useRef<Session|null>(null);
  const [phase,set]=useState('off'),[msg,say]=useState('');
+ const [choices,options]=useState<MediaDeviceInfo[]>([]);
  const current=useRef([index,mix]);current.current=[index,mix];
  function close(reason=''){
   const s=ref.current;ref.current=null;
@@ -35,9 +36,11 @@ export function Relief({index,mix}:{index:number;mix:number}){
  function start(){
   const s=ref.current;if(!s||s.ctx.state!=='running')return;
   clearTimeout(s.timer);s.ready=true;adjust();s.node!.port.postMessage('start');
+  try{if(s.inputId)localStorage.setItem('po-usb-input',s.inputId)}catch{}
   set('on');say('');
  }
- async function prepare(){
+ async function prepare(choice=""){
+  options([]);
   if(ref.current)return;
   set('wait');say('Baisse le volume. Une brève note va tester le son.');
   let ctx:AudioContext;
@@ -50,14 +53,24 @@ export function Relief({index,mix}:{index:number;mix:number}){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)fail('')},{signal});
   try{
    await ctx.resume();signal.throwIfAborted();
-   const input=choosePianoAudio(await discoverInputs(true));
+   let saved='';
+   try{saved=localStorage.getItem('po-usb-input')||''}catch{}
+   const ports=await discoverInputs(true);
    signal.throwIfAborted();
-   if(!input||/microphone intégré|built.in|webcam|headset/i.test(input.label))
-    return fail('Je ne trouve pas le son du piano. Vérifie le câble et réessaie.');
+   const {selected:input,eligible}=reliefInputs(ports,choice||saved);
+   if(!input){
+    options(eligible);
+    return fail(eligible.length?'Plusieurs appareils détectés. Lequel est ton piano ?':
+     !ports.some(d=>d.label)?'Aucune entrée audio visible. Autorise le micro pour accéder au son du piano, puis réessaie.':
+     'Le piano transmet les notes, mais son entrée audio est invisible. Ferme les autres applis audio, rebranche le piano puis relance Relief.');
+   }
+   s.inputId=input.deviceId;
    const stream=await openPianoInput(input.deviceId,signal);
    if(signal.aborted){stream.getTracks().forEach(t=>t.stop());return}
    s.stream=stream;
    const track=stream.getAudioTracks()[0];
+   if(track?.muted)await new Promise<void>(resolve=>{const done=()=>resolve();track.addEventListener('unmute',done,{once:true,signal});setTimeout(done,800)});
+   signal.throwIfAborted();
    if(!track||track.getSettings().deviceId!==input.deviceId||track.muted||track.readyState!=='live')
     return fail('Impossible de vérifier le son du piano.');
    track.onended=track.onmute=changed;
@@ -137,6 +150,7 @@ export function Relief({index,mix}:{index:number;mix:number}){
   {phase==='confirm'&&<button type="button" onClick={start}>Oui, activer</button>}
   {phase==='confirm'&&<details><summary>Comment vérifier ?</summary><small>{help}</small></details>}
   {msg&&<small role="status">{msg}</small>}
+  {choices.map(d=><button type="button" key={d.deviceId} onClick={()=>void prepare(d.deviceId)}>{d.label}</button>)}
   {phase==='on'&&<small>En direct uniquement · hors export</small>}
  </div>
 }
