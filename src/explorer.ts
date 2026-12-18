@@ -95,10 +95,10 @@ function instrument(c:AudioContext,zones:Zone[]){
  return {send,dispose(){for(const a of voices)a.release(true);limit.disconnect();room.disconnect()}};
 }
 
-export async function makePlayer(c:AudioContext,signal:(n:number,v:number)=>void){
+export async function makePlayer(c:AudioContext,signal:(n:number,v:number,reply?:boolean)=>void){
  cache??=piano(c).catch(e=>{cache=undefined;throw e});
  const synth=instrument(c,await cache);
- const engine=new NativeMorph(synth,signal);
+ const engine=new NativeMorph(synth,(n,v)=>signal(n,v,true));
  let hits:Hit[]=[],cursor=0,start=0,timer=0,version=0,position=0;
  let profile:Morph,mix=0;
  const pedals=new Set<number>(),keys=new Map<number,number>();

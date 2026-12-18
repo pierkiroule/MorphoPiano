@@ -1,3 +1,4 @@
+import {particles} from './particles.ts';
 import type {Morph} from './morph';
 export type Pulse={energy:number;pitch:number;density:number};
 export const calm=():Pulse=>({energy:0,pitch:.5,density:0});
@@ -15,6 +16,7 @@ export const ATELIER=[
  {name:'Aurore',edition:'11',material:'Voile',color:'#a9dd94',light:'#f0ffe5'},
  {name:'Balancier',edition:'12',material:'Oscillation',color:'#f8cc71',light:'#fff8df'},
  ...['Cachemire','Ivoire','Acajou','Sépia','Polaroïd','Fantôme','Spirale','Ressac','Métronome brisé','Fêlure','Pixel','Rémanence'].map((name,i)=>({name,edition:String(i+1).padStart(2,'0'),material:['Feutre','Bois','Bois','Mémoire','Mémoire','Mémoire','Mouvement','Mouvement','Mouvement','Fracture','Fracture','Fracture'][i],color:['#e8c097','#f4e3ce','#de906b','#dfb982'][i%4],light:'#fff4df'}))
+,...particles.map(([name],i)=>({name,edition:String(i+1).padStart(2,'0'),material:name,color:['#e9d8bd','#a6e3dd','#b7cafa','#d89d83'][i%4],light:'#fff7dd'}))
 ] as const;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 type Ripple={reply?:boolean;x:number;power:number;age:number};
@@ -125,6 +127,19 @@ export class Sunset{
    const power=o*r.power*Math.exp(-r.age*1.6)*motion;
    if(power<.02)continue;
    const xx=w*(.08+.84*r.x);
+   if(id>=24&&r.reply){
+    const phi=r.age*(1.3+id%4)+r.x*T;
+    const px=w*.5+R*(id===28?cos(phi)*.72:(r.x-.5)*1.75);
+    const py=y-R*(.18+r.x*.65+r.age*.22);
+    halo(px,py,R*.16,R*.16,power);
+    g.fillStyle=light;
+    for(let j=0;j<13;j++){
+     g.globalAlpha=power*(1-j/15);
+     const radius=R*r.age*.034*j;
+     g.fillRect(px+radius*cos(phi+j*2.4),py+radius*sin(phi+j*2.4),2,2);
+    }
+    continue;
+   }
    if(r.reply){
     const lift=R*(.08+.64*r.age),reach=R*(.14+r.age*.58);
     halo(xx,y-lift,reach,reach*.54,power*.85);

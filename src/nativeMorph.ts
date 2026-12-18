@@ -1,3 +1,4 @@
+import {particles} from './particles.ts';
 import {Listening} from './listening.ts';
 import {captureVolume} from './quality.ts';
 // Native CLP-825 path. PianoMidi sends Local Control OFF before routing. Two voice banks reserve channels 2–7 and 8–9, 11–14.
@@ -98,6 +99,30 @@ class Bank{
   const token=++this.phrase;
   if(at-this.groupStart>45){this.groupStart=at;this.chord=new Set(this.held);this.top=n;this.accent=v;}else if(n>=this.top)this.accent=v;
   this.chord.add(n);this.top=Math.max(n,this.top);
+  if(m.id.startsWith('cosmos')){
+   const id=Number(m.id.slice(6));
+   if(this.gap>1450)this.memory=[];
+   if(this.gap>=75)this.memory.push({n,v,at});
+   this.memory=this.memory.slice(-3);
+   const chord=[...this.keys.keys()].sort((a,b)=>a-b).slice(-6);
+   const history=this.memory.slice().reverse();
+   if((id===9&&history.length<3)||([2,4,5,7,11].includes(id)&&chord.length<(id===11?3:2)))return;
+   const times=particles[id][4];
+   times.forEach((delay,i)=>this.later(delay*A,()=>{
+    if(token!==this.phrase||!this.profile||this.mix<.03)return;
+    if(id===8&&!this.keys.has(n)||id===9&&(!this.ear.canRecall(performance.now())||this.keys.size))return;
+    if([2,4,11].includes(id)&&this.keys.size<2)return;
+    const source=id===9?history[i].n:chord[(id===2?[0,2,1,3][i]:i)%chord.length];
+    const oct=id===3?-1:id===1||id===6||id===10?1+(i%2):[2,5,11].includes(id)?i%2:0;
+    const pitch=source+12*oct;
+    const target=pitch<28||pitch>99?source:pitch;
+    if(!this.ear.allows(target))return;
+    const power=id===7?[.2,.51,.28,.14,.34,.17][i]:[.27,.45,.43,.48,.41,.26,.4,0,.53,.42,.31,.38][id]*Math.pow(.86,i);
+    this.cc(7,10,id===4?(i%2?108:20):64+(i%2?1:-1)*Math.min(30,8*i));
+    this.spark(target,(id===9?history[i].v:v)*power*B,[44,130,116,430,190,115,740,255,1700,220,370,210][id]);
+   }));
+   return;
+  }
   if(m.id.startsWith('pat')){
    const id=Number(m.id.slice(3));
    const repeat=(ms:number,pitch:number,gain:number,length=100,tail=false)=>{

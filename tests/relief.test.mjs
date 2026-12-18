@@ -23,7 +23,7 @@ test('probe requires uninterrupted quiet, clipping fails closed',()=>{
 });
 test('all voices have a bounded wet send and the dry endpoint silences it',()=>{
  const profiles=ALL.map((_,i)=>reliefSettings(i,1));
- assert.equal(new Set(profiles.map(String)).size,24);
+ assert.equal(new Set(profiles.map(String)).size,36);
  profiles.forEach(([o,g,s,v],i)=>{
   assert.ok(o+g<=1&&s<=1&&v<=.7);
   assert.equal(reliefSettings(i,0)[3],0);
@@ -50,4 +50,23 @@ test('processor never passes dry input, produces stereo tails and stops on overl
  for(const channel of [0,1])assert.ok(result.some(r=>r.peaks[channel]>0));
  assert.equal(render(1).ok,false);
  assert.equal(messages.at(-1),'clip');
+});
+test('COSMOS caps the modal bank and audio grains, flushes on collection change',()=>{
+ let DSP;
+ runInNewContext(readFileSync('public/relief.worklet.js','utf8'),{
+  AudioWorkletProcessor:class{port={postMessage(){}}},sampleRate:48000,registerProcessor:(_,ctor)=>DSP=ctor
+ });
+ const fx=new DSP(),send=data=>fx.port.onmessage({data});
+ send([...reliefSettings(35,1),35]);send('start');
+ for(let i=0;i<42;i++){
+  send({kind:'cosmos-key',n:69});send({kind:'cosmos-grain',n:69});
+ }
+ assert.equal(fx.modes.length,12);assert.equal(fx.grains.length,6);
+ const block=new Float32Array(128),out=[block.slice(),block.slice()];
+ for(let b=0;b<60;b++){
+  for(let i=0;i<128;i++)block[i]=.2*Math.sin(2*Math.PI*440*(128*b+i)/48000);
+  fx.process([[block]],[out]);assert.ok(out.every(a=>a.every(Number.isFinite)));
+ }
+ assert.ok(Math.abs(fx.modes[0].x)+Math.abs(fx.modes[0].y)>.005);
+ send([...reliefSettings(1,1),1]);assert.equal(fx.modes.length+fx.grains.length,0);
 });

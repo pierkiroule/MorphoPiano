@@ -25,7 +25,7 @@ export function Relief({index,mix}:{index:number;mix:number}){
  function adjust(){
   const s=ref.current;if(!s?.ready)return;
   const [id,value]=current.current,params=reliefSettings(id,value);
-  s.node!.port.postMessage(params);
+  s.node!.port.postMessage([...params,id]);
   const t=s.ctx.currentTime;
   s.short!.gain.setTargetAtTime(1-params[2],t,.09);
   s.long!.gain.setTargetAtTime(params[2],t,.09);
@@ -74,6 +74,11 @@ export function Relief({index,mix}:{index:number;mix:number}){
    ctx.addEventListener('sinkchange',changed,{signal});
    ctx.onstatechange=()=>{if(ctx.state!=='running')changed()};
    const node=s.node=new AudioWorkletNode(ctx,'relief',{outputChannelCount:[2]});
+   for(const kind of ['cosmos-key','cosmos-grain']){
+    window.addEventListener(kind,e=>{
+     if(s.ready&&current.current[0]>=24)node.port.postMessage({kind,...(e as CustomEvent).detail});
+    },{signal});
+   }
    node.onprocessorerror=()=>fail('Relief interrompu. Le piano reste disponible.');
    const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=165;
    const sum=ctx.createGain(),duck=ctx.createGain();

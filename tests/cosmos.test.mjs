@@ -6,8 +6,8 @@ import {texture,grains} from '../src/grain.ts';
 import {Take,cleanWork} from '../src/score.ts';
 import {readPreset,presetFragment} from '../src/collection.ts';
 import {learn} from '../src/reso.ts';
-test('24 identities, PATINE only sends three piano programs, keeps seeded settings',t=>{
- assert.equal(new Set(ALL.map(m=>m.id)).size,24);
+test('36 identities, PATINE only sends three piano programs, keeps seeded settings',t=>{
+ assert.equal(new Set(ALL.map(m=>m.id)).size,36);
  t.mock.timers.enable({apis:['setTimeout']});
  for(const [i,m] of PATINE.entries()){
   const sent=[],p=new NativeMorph({send:d=>{sent.push(d);return true}});
@@ -30,4 +30,23 @@ test('twelve deterministic procedural grains are audible and bounded',()=>{
   signatures.add(a.slice(1100,1120).join(','));
  }
  assert.equal(signatures.size,12);
+});
+test('COSMOS persists, plays only derived pitches and stops all particles',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let at=0;t.mock.method(performance,'now',()=>at);
+ for(const m of ALL.slice(24)){
+  assert.equal(readPreset(presetFragment(m,.8)).morph.id,m.id);
+  const hits=[],engine=new NativeMorph({send:()=>true},n=>hits.push(n));
+  engine.configure(m,1);
+  for(const n of [60,64,67]){
+   engine.on(n,91);
+   if(m.id==='cosmos9')engine.off(n);
+   at+=150;t.mock.timers.tick(150);
+  }
+  at+=3000;t.mock.timers.tick(3000);
+  assert.ok(hits.length,m.name);
+  assert.ok(hits.every(n=>[0,4,7].includes(n%12)));
+  engine.panic();const count=hits.length;t.mock.timers.tick(4000);
+  assert.equal(hits.length,count);
+ }
 });

@@ -1,3 +1,4 @@
+import {particles} from './particles.ts';
 // Pianorizon V0.8 — deterministic transformations of the player's own notes.
 import {YAMAHA_VOICES,type YamahaVoice} from './yamaha.ts';
 export type Voice=YamahaVoice;
@@ -122,7 +123,12 @@ export const PATINE:Morph[]=patine.map(([name,description,voice,color,brightness
  ...INSTRUMENTS[0],id:'pat'+i,name,description,voice,color,brightness,reverb,velocity,chorus:i===3?15:i===4?9:0
 }));
 CATALOG.push(...PATINE);
-export const ALL=[...INSTRUMENTS,...PATINE];
+export const RESONANCE:Morph[]=particles.map(([name,description,voice,color],i)=>({
+ ...INSTRUMENTS[0],id:'cosmos'+i,name,description,voice,color,
+ brightness:[28,62,54,24,46,34,72,48,33,38,57,51][i],reverb:47+i*3,velocity:i===0?.73:.91
+}));
+CATALOG.push(...RESONANCE);
+export const ALL=[...INSTRUMENTS,...PATINE,...RESONANCE];
 
 // Preserve storage and MIDI indices across editions. Only the stage order changes.
 export const variants=new Set(['pat1','pat2','pat4']);

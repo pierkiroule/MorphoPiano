@@ -1,3 +1,4 @@
+import {particles} from './particles.ts';
 // Octave, reversed grains, room size and send gain, in stable factory order.
 const colours=[
  [0,.08,.28,.53],[.08,.24,.8,.55],[.43,0,.4,.42],[0,.16,1,.65],
@@ -6,7 +7,7 @@ const colours=[
  [0,.04,.32,.6],[.05,0,.18,.38],[0,.11,.44,.54],[0,.35,.4,.51],
  [.04,.21,.3,.43],[.13,.53,1,.6],[.27,.05,.55,.49],[.08,.43,.85,.62],
  [0,.12,.19,.38],[0,.52,.24,.45],[.55,.09,.38,.38],[.14,.6,.77,.53]
-];
+, ...particles.map(p=>[...p[5]])];
 export function reliefSettings(index:number,mix:number){
  const [oct,grain,size,volume]=colours[index]??colours[0];
  return [oct,grain,size,volume*Math.min(1,Math.max(0,mix))];

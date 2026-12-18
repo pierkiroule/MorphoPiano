@@ -7,10 +7,36 @@ class Relief extends AudioWorkletProcessor {
   this.phase=0;this.window=Math.round(sampleRate*.095)
   this.pitch=0;this.cloud=0;this.level=0
   this.target=[0,0,0,0];this.energy=0
+  this.modes=[];this.grains=[]
   this.port.onmessage=({data})=>{
    if(data==='start')this.enabled=true
    else if(data==='stop')this.dead=true
-   else if(Array.isArray(data))this.target=data
+   else if(Array.isArray(data)){
+    if(data[4]!==this.target[4]){this.modes=[];this.grains=[]}
+    this.target=data
+   }else if(this.enabled&&this.target[4]>=24&&Number.isInteger(data.n)&&data.n>=21&&data.n<=108){
+    const id=this.target[4]-24
+    if(data.kind==='cosmos-key'){
+     // Complex resonators extract only the energy actually present near a partial.
+     for(const m of this.modes){
+      const d=Math.abs(m.n-data.n)%12
+      if(d===1||d===11)m.decay=.995
+     }
+     for(const multiple of [1,2,4]){
+      const f=440*2**((data.n-69)/12)*multiple
+      if(f>8500)continue
+      const angle=2*Math.PI*f/sampleRate
+      const decay=Math.exp(-1/(sampleRate*(.05+.28*this.target[2])))
+      this.modes.push({n:data.n,x:0,y:0,a:Math.cos(angle),b:Math.sin(angle),decay,
+       drive:2*(1-decay)/multiple,left:Math.round(sampleRate*(id===8?1.8:.58))})
+      if(this.modes.length>12)this.modes.shift()
+     }
+    }else if(data.kind==='cosmos-grain'){
+     const len=Math.round(sampleRate*(.038+.14*this.target[1]))
+     this.grains.push({age:0,len,start:this.pos-400-(id===9?this.window*4:0),pan:(data.n%9)/10+.1})
+     if(this.grains.length>6)this.grains.shift()
+    }
+   }
   }
  }
  process(inputs,outputs){
@@ -34,16 +60,32 @@ class Relief extends AudioWorkletProcessor {
    this.cloud+=(this.target[1]-this.cloud)*.00045
    const j=this.pos,phase=this.phase,other=(phase+Math.floor(N/2))%N
    const fade=.5-.5*Math.cos(phase*2*Math.PI/N)
+   let partial=0
+   for(let k=this.modes.length-1;k>=0;k--){
+    const m=this.modes[k],x=m.x
+    m.x=m.decay*(x*m.a-m.y*m.b)+(m.left-- > 0?(l+r)*.5*m.drive:0)
+    m.y=m.decay*(x*m.b+m.y*m.a)
+    partial+=m.x
+    if(m.left < -sampleRate*2)this.modes.splice(k,1)
+   }
+   let gl=0,gr=0
+   for(let k=this.grains.length-1;k>=0;k--){
+    const g=this.grains[k],idx=(g.start-g.age)&65535
+    const weight=.5-.5*Math.cos(2*Math.PI*g.age/g.len)
+    gl+=this.rings[0][idx]*weight*(1-g.pan)
+    gr+=this.rings[1][idx]*weight*g.pan
+    if(++g.age>=g.len)this.grains.splice(k,1)
+   }
    for(let c=0;c<2;c++){
     const ring=this.rings[c],offset=c*307
     ring[j]=c?r:l
     // Crossfade two overlapping grains at twice the source speed.
     const octave=ring[(j+phase-N-900-offset)&65535]*fade+
      ring[(j+other-N-900-offset)&65535]*(1-fade)
-    const dust=ring[(j-3*N-phase-offset)&65535]*fade+
-     ring[(j-3*N-other-offset)&65535]*(1-fade)
+    const dust=ring[(j-3*N-2*phase-offset)&65535]*fade+
+     ring[(j-3*N-2*other-offset)&65535]*(1-fade)
     const room=ring[(j-1150-offset)&65535]
-    out[c][i]=this.level*(room*(1-this.pitch-this.cloud)+octave*this.pitch+dust*this.cloud)/(1+5*this.energy)
+    out[c][i]=this.level*(room*(1-this.pitch-this.cloud)+octave*this.pitch+dust*this.cloud+.42*partial+.36*(c?gr:gl))/(1+5*this.energy)
    }
    this.phase=(phase+1)%N;this.pos=(j+1)&65535
   }

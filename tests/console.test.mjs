@@ -19,10 +19,10 @@ test('loop queue dependencies are initialized on first render',async()=>{
 });
 import {ALL,stageOrder,variants} from '../src/morph.ts';
 test('stage ring preserves stored ids and skips alternate colours',()=>{
- const ids=[...stageOrder(0),...stageOrder(12)];
- assert.equal(ids.length,21);
+ const ids=[...stageOrder(0),...stageOrder(12),...stageOrder(24)];
+ assert.equal(ids.length,33);
  assert.deepEqual(ALL.filter((_,i)=>!ids.includes(i)).map(m=>m.name),['Ivoire','Acajou','Polaroïd']);
- for(const world of [0,12]){
+ for(const world of [0,12,24]){
   const list=stageOrder(world);
   list.forEach((id,i)=>{
    assert.equal(sector(i*2*Math.PI/list.length-Math.PI/2,list.length),i);

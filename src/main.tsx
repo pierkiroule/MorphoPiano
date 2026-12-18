@@ -68,7 +68,8 @@ function App(){
  function restartGuide(){answered.current='';setResponseId('');}
  const [reference,setReference]=useState<Morph|null>(null);
  const [undoTone,setUndoTone]=useState<Morph|null>(null);
- const world=index>=12?12:0;
+ const world=Math.floor(index/12)*12;
+ const worldName=['PRISME','PATINE','RÉSONANCE'][world/12];
  const stageIds=stageOrder(world);
  const stagePosition=stageIds.indexOf(index);
  const count=stageIds.length;
@@ -145,7 +146,7 @@ function App(){
    if(!player.current){
     const module=await import('./explorer');
     if(id!==ticket.current)return;
-    const instance=await module.makePlayer(padContext()!,signal);
+    const instance=await module.makePlayer(padContext()!,(n,v,reply=false)=>reply?dance.current?.response(n,v):signal(n,v));
     if(id!==ticket.current){instance.dispose();return}
     player.current=instance;
    }
@@ -171,7 +172,9 @@ function App(){
  }
  useEffect(()=>{try{localStorage.setItem(STORAGE,JSON.stringify(profiles));}catch{}},[profiles]);
  function signal(n:number,v:number){const p=pulse.current;p.energy+=(1-p.energy)*(.12+.37*Math.pow(v/127,.8));p.pitch=p.pitch*.76+(n-21)/87*.24;p.density+=(1-p.density)*.14;dance.current?.note(n,v);}
- function noteOn(n:number,v:number){if(!native.current)return;const now=performance.now();if(armed.current&&!transport.current&&!take.current){armed.current=false;beginTake(now);}if(take.current)bars.current=[...bars.current.slice(-23),v];take.current?.on(n,v,now);held.current.add(n);native.current?.on(n,v);airNote(n,v);signal(n,v);}
+ function noteOn(n:number,v:number){if(!native.current)return;const now=performance.now();if(armed.current&&!transport.current&&!take.current){armed.current=false;beginTake(now);}if(take.current)bars.current=[...bars.current.slice(-23),v];take.current?.on(n,v,now);held.current.add(n);
+ if(state.current.profile.id.startsWith('cosmos'))window.dispatchEvent(new CustomEvent('cosmos-key',{detail:{n,v}}));
+ native.current?.on(n,v);airNote(n,v);signal(n,v);}
  function noteOff(n:number){take.current?.off(n,performance.now());held.current.delete(n);native.current?.off(n);}
  function sustain(on:boolean){sustainDown.current=on;take.current?.pedal(on,performance.now());native.current?.sustain(on);dance.current?.sustain(on);}
  function resetNative(){cancelQueue();loop.current?.stop();listener.current?.clear();silence();armed.current=false;setRecording(false);pedalGesture.current=null;if(take.current)finishTake();transport.current?.abort();pedalDown.current=false;sustainDown.current=false;held.current.clear();pulse.current=calm();dance.current?.resetNotes();native.current?.panic();native.current=null;midiSeenRef.current=false;setMidiSeen(false);setConnectedName('');setReady(false);setOscillate(false);}
@@ -212,6 +215,7 @@ function App(){
   restartGuide();
   const n=new NativeMorph(m,(n,v)=>{
     dance.current?.response(n,v);
+    if(state.current.profile.id.startsWith('cosmos'))window.dispatchEvent(new CustomEvent('cosmos-grain',{detail:{n,v}}));
     const id=state.current.profile.id;
     if(!transport.current&&viewRef.current==='play'&&answered.current!==id){
       answered.current=id;
@@ -419,7 +423,7 @@ function App(){
  <div className="sun-panel">
  <div className="stage sculpture-stage" ref={stage}>
  <Crown index={stagePosition} count={count} step={stepOrizon} mix={mix} select={n=>chooseBase(stageIds[n])} change={manual} edit={modify} immerse={()=>setImmersive(v=>!v)} disabled={busy||intro||view!=='play'} wake={wake}/>
- <button className="world" disabled={busy} onClick={()=>{if(demo){dry(false);chooseBase(world?0:12)}else setIntro(true)}}>{world?'PATINE':'PRISME'}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
+ <button className="world" disabled={busy} onClick={()=>{if(demo){dry(false);chooseBase((world+12)%36)}else setIntro(true)}}>{worldName}•° ⌄{mode>0&&<i aria-label="Réso actif" className="reso-light"/>}</button>
  <output className="mix-value">{Math.round((original?0:playArt?.mix??mix)*100)} %</output>
  </div>
  <div className="sun-title">
@@ -549,8 +553,8 @@ function App(){
  {saved.map((x,i)=><div className="study-row" key={x.name}><button onClick={()=>setLayout(panel(x.layout))}>{x.name}</button><button aria-label={'Supprimer '+x.name} onClick={()=>{if(confirm('Supprimer cette disposition ?'))setSaved(saved.filter((_,j)=>i!==j))}}>×</button></div>)}
  <div className="pins">{widgets.air}{widgets.pedal}</div>
  <button className="primary" onClick={()=>navigate('play')}>Retrouver mon piano</button></>}
- {view==='library'&&<><div className="collection-intro"><span>LA COLLECTION</span><h3>{world?"PATINE":"PRISME"} · {count} O•°</h3><p>Choisissez une couleur sonore à explorer au piano.</p></div><div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>stageIds.includes(i)&&<button key={m.id} aria-pressed={!custom&&i===index} className={!custom&&i===index?"selected":""} disabled={busy} onClick={e=>{if(chooseBase(i)){navigate('play');}}} style={{"--swatch":ATELIER[i].color} as React.CSSProperties}><span className="living-orb" style={{"--orb":ATELIER[i].color} as React.CSSProperties}/><span className="edition-number">O•° {stageIds.indexOf(i)+1}</span><strong>{m.name}</strong><small>{m.description}</small></button>)}</div>
- {!!world&&<details className="atelier-details" open={stagePosition<0}><summary>Variantes de Patine · {variants.size}</summary>
+ {view==='library'&&<><div className="collection-intro"><span>LA COLLECTION</span><h3>{worldName} · {count} O•°</h3><p>Choisissez une couleur sonore à explorer au piano.</p></div><div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>stageIds.includes(i)&&<button key={m.id} aria-pressed={!custom&&i===index} className={!custom&&i===index?"selected":""} disabled={busy} onClick={e=>{if(chooseBase(i)){navigate('play');}}} style={{"--swatch":ATELIER[i].color} as React.CSSProperties}><span className="living-orb" style={{"--orb":ATELIER[i].color} as React.CSSProperties}/><span className="edition-number">O•° {stageIds.indexOf(i)+1}</span><strong>{m.name}</strong><small>{m.description}</small></button>)}</div>
+ {world===12&&<details className="atelier-details" open={stagePosition<0}><summary>Variantes de Patine · {variants.size}</summary>
  <div className="morph-presets atelier-editions">{MORPHS.map((m,i)=>variants.has(m.id)&&<button key={m.id} disabled={busy} aria-pressed={i===index} onClick={()=>{if(chooseBase(i))navigate('play')}}><strong>{m.name}</strong><small>{m.description}</small></button>)}</div></details>}
  {studies.length>0&&<details open className="atelier-details"><summary>Mes créations <span>{studies.length}</span></summary><div className="editor">{studies.map(s=><div key={s.id} className="study-row"><button disabled={busy} onClick={()=>recallStudy(s)}>{s.name}</button><button aria-label={"Supprimer "+s.name} onClick={()=>confirm("Supprimer "+s.name+" ?")&&setStudies(prev=>prev.filter(x=>x.id!==s.id))}>×</button></div>)}</div></details>}
  <h3>Épingler sur Mon Piano</h3><div className="pins">{pinList.map(x=><button key={x.id} aria-pressed={layout.pins.includes(x.id)} onClick={()=>setLayout({...layout,pins:toggle(layout.pins,x.id),show:[...new Set([...layout.show,'pins' as Tool])]})}>{x.name}</button>)}</div></>}
@@ -560,7 +564,7 @@ function App(){
  <p>{['Réglages fixes.','Adaptation entre tes phrases, sans mémoire durable.','Apprentissage local par O•°. Seules les statistiques et les réglages sont conservés.'][mode]}</p>
  {mode===2&&<button onClick={()=>{try{localStorage.removeItem(memoryKey)}catch{}modeSet(1);try{localStorage.setItem('po-mode','1')}catch{}}}>Effacer la mémoire de cet O•° et revenir à Vivant</button>}</details>
  <div className="lab-mode"><button aria-pressed={!chem} onClick={()=>setChem(false)}>Alchimiste</button><button aria-pressed={chem} onClick={()=>setChem(true)}>Chimiste</button></div>
- <div hidden={chem}><Fusion key={world} world={world} studies={studies.filter(s=>s.morph.id.startsWith("pat")===!!world)} preview={preview}/></div>
+ <div hidden={chem}><Fusion key={world} world={world} studies={studies.filter(s=>MORPHS.slice(world,world+12).some(m=>m.id===s.morph.id))} preview={preview}/></div>
  <div hidden={!chem} className="atelier-details tone">
  <h3>{displayName}•°</h3>
    <div className="editor">
