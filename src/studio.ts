@@ -1,6 +1,6 @@
 import {inspectAudio} from './quality.ts';
 import type {PCM} from './edition';
-import {measure,MASTER_PRESETS,type MasterSettings} from './mastering.ts';
+import {stereoField,measure,MASTER_PRESETS,type MasterSettings} from './mastering.ts';
 export const modes:Record<string,string>={
  Naturel:'Équilibre discret, nuances préservées',
  Intime:'Piano proche, image resserrée',
@@ -54,8 +54,9 @@ export async function audition(raw:PCM,params:{current:Listen},signal:AbortSigna
  const impulse=c.createBuffer(2,Math.round(c.sampleRate*1.6),c.sampleRate);let seed=17;
  for(let k=0;k<2;k++){const a=impulse.getChannelData(k);for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const t=i/a.length;a[i]=(seed/2147483648-1)*Math.pow(1-t,4)*(1-Math.exp(-t*100));}}
  room.buffer=impulse;air.connect(room).connect(wet).connect(comp);air.connect(dry).connect(comp);
+ const side=n===1?stereoField(c,air,comp):null;
  const matrix:GainNode[]=[];
- if(n===2){const split=c.createChannelSplitter(2),join=c.createChannelMerger(2);comp.connect(split);
+ if(n===2||side){const split=c.createChannelSplitter(2),join=c.createChannelMerger(2);comp.connect(split);
  for(let i=0;i<4;i++){const g=c.createGain();matrix.push(g);split.connect(g,i>>1);g.connect(join,0,i%2);}join.connect(fx);}
  else comp.connect(fx);
  let previous:Listen|undefined;
@@ -63,6 +64,7 @@ export async function audition(raw:PCM,params:{current:Listen},signal:AbortSigna
  const p=params.current;if(previous===p)return;
  const s=p.settings;
  const set=(param:AudioParam,v:number)=>{if(!previous)param.value=v;else param.setTargetAtTime(v,c.currentTime,.015);};
+ if(side)set(side.gain,s.spatial?1:0);
  set(warm.gain,s.warmth);set(air.gain,s.air);set(comp.threshold,-16-s.dynamics*.18);set(comp.ratio,1+s.dynamics*.035);
  set(dry.gain,1-s.space/200);set(wet.gain,s.space/100);
  matrix.forEach((g,i)=>set(g.gain,(1+(i===0||i===3?1:-1)*s.width/100)/2));

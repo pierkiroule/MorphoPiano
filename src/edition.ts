@@ -23,7 +23,7 @@ export async function discoverInputs(askPermission=false){
 export function download(data:Blob,name:string){const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 export async function captureEdition(id:string,replay:()=>Promise<void>,signal:AbortSignal,tail=3500,allowMono=false):Promise<PCM>{
  if(!id)throw Error('Choisis explicitement une entrée audio USB.');if(signal.aborted)throw new DOMException('Interrompu','AbortError');
- const c=new AudioContext({latencyHint:'playback',sampleRate:44100});let stream:MediaStream|null=null;let source:MediaStreamAudioSourceNode|null=null;let node:AudioWorkletNode|null=null;let failure:Error|null=null;let blocks:Float32Array[][]=[];let frames=0,n=0;
+ const c=new AudioContext({latencyHint:'playback'});let stream:MediaStream|null=null;let source:MediaStreamAudioSourceNode|null=null;let node:AudioWorkletNode|null=null;let failure:Error|null=null;let blocks:Float32Array[][]=[];let frames=0,n=0;
  const closed=()=>{failure=new Error('Entrée audio déconnectée.');};
  try{
   await c.resume();if(!c.audioWorklet)throw Error('AudioWorklet indisponible.');
@@ -38,8 +38,8 @@ export async function captureEdition(id:string,replay:()=>Promise<void>,signal:A
   await command('start');await delay(200,signal);if(n===1&&!allowMono)throw Error('Entrée mono détectée. Vérifie le périphérique USB ou autorise une prise mono.');await replay();await delay(tail,signal);await command('stop');if(signal.aborted)throw new DOMException('Interrompu','AbortError');if(failure)throw failure;if(!frames||!n)throw Error('Aucun signal PCM capturé.');
   const channels=Array.from({length:n},()=>new Float32Array(frames));let at=0,peak=0;for(const b of blocks){for(let i=0;i<n;i++){channels[i].set(b[i],at);for(const x of b[i]){if(!Number.isFinite(x))throw Error('Échantillon audio invalide.');peak=Math.max(peak,Math.abs(x));}}at+=b[0].length;}blocks=[];if(peak<.00005)throw Error('Capture silencieuse : vérifie que l’entrée USB reçoit le piano.');
   const input=inspectAudio(channels);
-  if(allowMono&&(input.image==='Mono'||input.image==='Double mono')){
-   return {pianoOnly:true,rate:c.sampleRate,channels:[channels[0]],frames,peak,input};
+  if(allowMono&&(input.image==='Mono'||input.image==='Double mono'||input.image==='Canal manquant')){
+   return {pianoOnly:true,rate:c.sampleRate,channels:[channels[input.image==="Canal manquant"&&input.right>input.left?1:0]],frames,peak,input};
   }
   return {pianoOnly:true,rate:c.sampleRate,channels,frames,peak,input:verifyStereo(channels)};
  }finally{node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());await c.close().catch(()=>{});}

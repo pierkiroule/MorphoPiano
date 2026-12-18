@@ -9,7 +9,8 @@ export function Studio(p:Props){
  const [r,set]=useState<Recipe>(()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Object.hasOwn(modes,saved.mode)&&saved.settings)return saved;}catch{}return automatic(p.raw,'Naturel');});
  const [dry,A]=useState(true),[open,show]=useState(false),[loop,L]=useState(false),[from,F]=useState(0),[to,T]=useState(p.raw.frames/p.raw.rate);
  const duration=p.raw.frames/p.raw.rate,base=React.useMemo(()=>level(p.raw),[p.raw]);
- const s=effective(r,base),params=useRef<Listen>({settings:s,dry,loop,from,to,rawLevel:base});
+ const [spatial,setSpatial]=useState(true);
+ const s={...effective(r,base),spatial:p.raw.channels.length===1&&spatial&&r.amount>0},params=useRef<Listen>({settings:s,dry,loop,from,to,rawLevel:base});
  params.current={settings:s,dry:dry||!r.amount,loop,from,to,rawLevel:base};
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(r));}catch{}},[r,key]);
  function update(next:Recipe){set(next);A(false);p.clear();}
@@ -25,7 +26,8 @@ export function Studio(p:Props){
  {!p.separate&&p.hasAir&&<small>Ancienne capture avec ambiance intégrée. Refais la capture USB depuis le MIDI pour obtenir le piano seul.</small>}
  <div className="input-readout"><strong>{input.image} · {p.raw.rate/1000} kHz</strong>
  <span>G {dbPeak(input.left)}{input.image!=='Mono'&&'   /   D '+dbPeak(input.right)}</span></div>
- {['Mono','Double mono','Canal manquant'].includes(input.image)&&<small>Vérifie l’entrée du piano. Horizon ajoute une réverbération stéréo sans recréer les canaux manquants.</small>}
+ {p.raw.channels.length===1&&<><small>Original mono conservé. Le Studio peut créer une image stéréo à partir de cette prise.</small>
+ <label><input type="checkbox" checked={spatial} disabled={lock} onChange={e=>{setSpatial(e.target.checked);p.clear();show(true);A(false)}}/> Stéréo simulée · version sublimée</label></>}
  <button className="primary" disabled={lock} onClick={()=>p.live?p.stop():p.start(params)}>{p.live?'Arrêter l’écoute':dry?'Écouter l’original':'Préécouter le traitement'}</button>
  <details><summary>Exporter l’original{p.separate?(p.raw.pianoOnly?" · piano seul":" · avec ambiance"):""}</summary>{formats(true)}</details>
  {!open?<button disabled={lock} onClick={()=>{show(true);A(false);}}>Sublimer</button>:<>

@@ -1,3 +1,6 @@
+import {balanceKey,measuredTrim,rms} from './equilibre';
+import {discoverInputs} from './edition';
+import {reliefInputs} from './usbPiano';
 import {MAX_AIR,airVolume} from './airLevel.ts';
 import {Relief} from './Relief';
 import {Playlist} from './Playlist';
@@ -210,6 +213,52 @@ function App(){
    }else if(!ready&&!profile.air)silence();},[profile,busy,ready,awake,chopping,view,original]);
  useEffect(()=>{if(transport.current)return;native.current?.configure(profile,mix);take.current?.configure(profile,mix,performance.now());},[profile,mix,ready]);
  useEffect(()=>{const hide=()=>{if(document.hidden){if(player.current)pauseDemo();else stop();}};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop();};},[]);
+ const [balanceStatus,reportBalance]=useState('');
+ const calibrating=useRef(false);
+ function trimKey(m:Morph,name:string){return 'po-balance-v1:'+name+':'+balanceKey(m)}
+ function savedTrim(m:Morph,name:string){
+  try{const x=Number(localStorage.getItem(trimKey(m,name)));if(x>=.7&&x<=1.22)return x}catch{}
+  return 1;
+ }
+ useEffect(()=>reportBalance(''),[index,connectedName]);
+ async function calibrate(){
+  const engine=native.current,m=profile;
+  if(!engine||busy||transport.current||recording||held.current.size||sustainDown.current){
+   reportBalance('Relâche les touches et les pédales avant la mesure.');return;
+  }
+  const key=trimKey(m,connectedName),ctrl=new AbortController(),signal=ctrl.signal;
+  let trim=savedTrim(m,connectedName);
+  calibrating.current=true;transport.current=ctrl;setBusy(true);
+  reportBalance('Préparation… Laisse le clavier libre.');
+  try{
+   let preferred='';try{preferred=localStorage.getItem('po-usb-input')||''}catch{}
+   const {selected}=reliefInputs(await discoverInputs(true),preferred);
+   if(!selected)throw Error('Entrée du piano introuvable. Vérifie le câble USB.');
+   signal.throwIfAborted();
+   const measure=async(x:number)=>{
+    reportBalance(x?'Mesure de '+m.name+' · 2/2':'Mesure du piano seul · 1/2');
+    engine.panic();engine.setBalance(m,1);engine.setCaptureLevel(.62);engine.configure(m,x);
+    await delay(350,signal);
+    return captureEdition(selected.deviceId,async()=>{
+     for(const [note,velocity] of [[48,48],[60,68],[67,85],[72,56]]){
+      signal.throwIfAborted();engine.on(note,velocity);await delay(400,signal);engine.off(note);await delay(150,signal);
+     }
+    },signal,650,true);
+   };
+   const result=await isolatedCapture(async()=>{
+    const a=await measure(0),b=await measure(1);
+    return measuredTrim(rms(a.channels),rms(b.channels),Math.max(a.peak,b.peak));
+   });
+   signal.throwIfAborted();localStorage.setItem(key,String(result));trim=result;
+   reportBalance('Équilibre enregistré pour '+m.name+'.');
+  }catch(e){reportBalance(signal.aborted?'Mesure annulée.':(e as Error).message)}
+  finally{
+   engine.setCaptureLevel(1);engine.setBalance(m,trim);
+   if(engine===native.current){engine.panic();engine.configure(state.current.profile,state.current.mix)}
+   if(transport.current===ctrl)transport.current=null;
+   calibrating.current=false;setBusy(false);
+  }
+ }
  function handleMidi(d:Uint8Array){if(!native.current||transport.current)return;const e=decodePianoMessage(d);if(!e)return;
   if(viewRef.current==='loop'&&loop.current?.midi(e))return;
   if(e.kind==='on'){if(!midiSeenRef.current){midiSeenRef.current=true;setMidiSeen(true);}noteOn(e.note,e.velocity);listener.current?.on(e.note,e.velocity);}
@@ -229,7 +278,7 @@ function App(){
       answered.current=id;
       setResponseId(id);
     }
-  });native.current=n;n.configure(state.current.profile,state.current.mix);setConnectedName(m.output?.name??'Yamaha');setReady(true);setManualPorts(false);setMessage('');midiSeenRef.current=false;setMidiSeen(false);
+  });for(const tone of MORPHS)n.setBalance(tone,savedTrim(tone,m.output?.name??"Yamaha"));native.current=n;n.configure(state.current.profile,state.current.mix);setConnectedName(m.output?.name??'Yamaha');setReady(true);setManualPorts(false);setMessage('');midiSeenRef.current=false;setMidiSeen(false);
  }catch(e){if(g===generation.current){resetNative();setMessage(String(e));setManualPorts(true);}}finally{connecting.current=false;if(g===generation.current)setLoading(false);}
  }
  function refreshPorts(m:PianoMidi,p:UsbPorts){if(m!==midi.current)return;setPorts(p);if(native.current||connecting.current)return;
@@ -488,6 +537,15 @@ function App(){
  {ready&&<p role="status">Piano connecté. Pour activer les effets audio, reviens à l’accueil.</p>}
  </section> <section className={'usb-session'+(ready?' is-ready':'')} aria-label="Connexion au piano Yamaha">
  {ready?<div className="usb-connected"><div className="usb-signal"><i/><span><strong>{connectedName}</strong><small>{midiSeen?'Prêt à jouer':'Connecté · joue une note'}</small></span></div><button className="quiet" disabled={busy} onClick={stop}>Déconnecter</button></div>:<><div className="usb-top"><div><small className="usb-kicker">USB · MIDI + AUDIO</small><h2>Relier mon piano</h2><p>Branchez le piano en USB puis autorisez le MIDI si demandé.</p></div><button className="primary" disabled={loading||busy} onClick={()=>void scan()}>{loading?'Connexion…':'Connecter'}</button></div>
+ {ready&&<details className="usb-help"><summary>Équilibre · {profile.name}</summary>
+ <p>La compensation du toucher est automatique. Pour affiner cet Orizon, le piano jouera quatre notes deux fois. Baisse le volume d’écoute et laisse le clavier libre.</p>
+ {calibrating.current?<button onClick={()=>transport.current?.abort()}>Annuler la mesure</button>:<>
+ <button disabled={busy||recording} onClick={()=>void calibrate()}>Calibrer cet Orizon</button>
+ <button disabled={busy||recording} onClick={()=>{
+  try{localStorage.removeItem(trimKey(profile,connectedName))}catch{return reportBalance('Stockage indisponible.')}
+  native.current?.setBalance(profile,1);native.current?.configure(profile,mix);reportBalance('Compensation standard rétablie.');
+ }}>Réinitialiser</button></>}
+ <small role="status">{balanceStatus}</small></details>}
  {manualPorts&&ports.inputs.length>0&&ports.outputs.length>0&&<div className="usb-ports"><label>Entrée MIDI<select value={input} disabled={loading} onChange={e=>{autoConnect.current=false;setInput(e.target.value);}}><option value="">Choisir</option>{ports.inputs.map(p=><option key={p.id} value={p.id}>{p.name||p.manufacturer||p.id}</option>)}</select></label><label>Sortie MIDI<select value={output} disabled={loading} onChange={e=>{autoConnect.current=false;setOutput(e.target.value);}}><option value="">Choisir</option>{ports.outputs.map(p=><option key={p.id} value={p.id}>{p.name||p.manufacturer||p.id}</option>)}</select></label><button disabled={loading||!input||!output} onClick={()=>{if(midi.current){autoConnect.current=true;void bind(midi.current,input,output);}}}>Connecter ces ports</button></div>}
  {message&&<p role="status" className="usb-status">{message}</p>}
  <details className="usb-help"><summary>Si le piano ne répond pas</summary><p>Utilise un câble USB de données et Chrome ou Edge compatible MIDI. Sur le CLP-825 : transmission canal 1, réception ALL, Control Change et Program Change actifs. Local Control est piloté automatiquement par MIDI. Si le piano reste muet après un débranchement brutal, réactive Local Control : DEMO/SONG + PIANO/VOICE, puis B3.</p><a href="https://jp.yamaha.com/files/download/other_assets/6/2308726/CLP-825_midi_reference_En_A0.pdf" target="_blank" rel="noreferrer">Référence MIDI Yamaha</a></details></>}

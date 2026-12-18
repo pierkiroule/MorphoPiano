@@ -1,3 +1,4 @@
+import {balanceFactor,balanceKey} from './equilibre.ts';
 import {particles} from './particles.ts';
 import {Listening} from './listening.ts';
 import {captureVolume} from './quality.ts';
@@ -36,6 +37,7 @@ function rank(m:Morph){
  return (m.editionNo===2?orchestra:ranks)[m.id];
 }
 class Bank{
+ trims=new Map<string,number>();
  private ear:Listening;
  private replies=new Set<Routed>();
  private stopReplies(){
@@ -75,7 +77,8 @@ class Bank{
    this.cc(7,93,m.chorus*mix);
    }
 
-  for(const ch of [2,3,4,5,6]){this.cc(ch,7,100);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
+  const level=balanceFactor(m,mix,this.trims.get(balanceKey(m)));
+  for(const ch of [2,3,4,5,6]){this.cc(ch,7,ch===2?100:100*level);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
   this.cc(2,11,115*b.original);this.cc(2,91,20);
   const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,115*b.morph*Math.sqrt(fusion));this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);const layer=rank(m);
@@ -344,6 +347,10 @@ class Bank{
 export class NativeMorph{
  private ear=new Listening();
  private banks:[Bank,Bank];
+ setBalance(m:Morph,value:number){
+  for(const b of this.banks)b.trims.set(balanceKey(m),value);
+ }
+
  setReliefLevel(v:number){for(const b of this.banks)b.trimRelief(v);}
  setCaptureLevel(v:number){for(const b of this.banks)b.captureFactor=v;}
  private index=0;
