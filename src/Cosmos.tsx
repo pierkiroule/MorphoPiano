@@ -56,6 +56,10 @@ export function Cosmos({slot,connect,loading,explore,ready,name,scan,status,choo
  <h3>Choisissez votre cosmOrizon</h3>
  <div className="cosmos-pair">{['PRISME','PATINE','RÉSONANCE'].map((title,i)=><button key={title} aria-pressed={i*12===world} onClick={()=>i*12===world?close():choose(i*12)}>
  <Orb warm={!!i}/><b>{title}•°</b><small>{i===2?'COSMOS · Des particules naissent de ton jeu.':i?'Trois pianos à queue, du feutre aux fractures numériques.':'Pianos, cordes et orgues en dialogue.'}</small><span>{stageOrder(i*12).length} O•°</span></button>)}</div>
+ {!(window as any).PianoAndroid&&<a href="https://github.com/pierkiroule/PianoRizon/releases/download/android-beta/pianOrizon.apk" style={{display:'block',textAlign:'center',padding:'12px 8px',color:'#ffdaba',fontSize:14,lineHeight:1.55,textDecoration:'none'}}>
+  ↓ Télécharger l’application Android
+  <small style={{display:'block',fontSize:12,opacity:.8}}>APK bêta · Android 10 ou plus · Installation facultative</small>
+ </a>}
  <button className="equipment" onClick={()=>go('usb')}>Compatibilité et dépannage　›</button>
  </>:page==='account'?<>
  <h2 tabIndex={-1} id="home-name">Mon compte<sup>•°</sup></h2>

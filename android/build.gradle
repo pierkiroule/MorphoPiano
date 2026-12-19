@@ -21,6 +21,7 @@ android {
   ks.bytes=key.decodeBase64()
   signingConfigs.debug {
    storeFile ks
+   storeType 'PKCS12'
    storePassword pass
    keyAlias 'pianorizon'
    keyPassword pass

@@ -42,4 +42,5 @@ jobs:
             gh release create android-beta --target "$GITHUB_SHA" --prerelease --title "pianOrizon · Android bêta" --notes "Android 10+. Version de test. La signature temporaire peut imposer une réinstallation. Sauvegardez vos créations avant toute désinstallation." pianOrizon.apk SHA256SUMS
           elif [ "$HAS_STORE" = "true" ]; then
             gh release upload android-beta pianOrizon.apk SHA256SUMS --clobber
+            gh release edit android-beta --notes 'Android 10+. APK signé par le propriétaire du dépôt. La migration depuis la bêta temporaire peut imposer une réinstallation.'
           fi

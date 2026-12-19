@@ -20,6 +20,13 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm run build
+      - name: Prepare offline signing helper and verify a throwaway key
+        run: |
+          npm install --prefix "$RUNNER_TEMP/forge" --ignore-scripts --no-save node-forge@1.4.5
+          cp "$RUNNER_TEMP/forge/node_modules/node-forge/dist/forge.min.js" dist/
+          cp "$RUNNER_TEMP/forge/node_modules/node-forge/LICENSE" dist/forge-LICENSE.txt
+          cp android/signature.* dist/
+          node android/check-key.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

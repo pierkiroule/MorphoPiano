@@ -1,0 +1,20 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pianOrizon · Signature Android</title>
+<style>body{background:#121118;color:#fcf1e7;font:16px/1.5 system-ui;max-width:34rem;margin:5vh auto;padding:20px}button,a{color:#ffd4aa;font:inherit;overflow-wrap:anywhere}button{background:#33232a;border:1px solid #ffc39255;border-radius:20px;padding:12px 18px;margin:6px 0}code{overflow-wrap:anywhere}#msg{color:#ffcca3}</style>
+<p>pianOrizon •° / Administration</p>
+<h1>Signature Android</h1>
+<p>À utiliser une seule fois par le propriétaire du dépôt. Si tu as déjà une clé, conserve-la. Une autre clé empêcherait la mise à jour des installations existantes.</p>
+<p>La création se fait sur ce téléphone. Tu peux couper le réseau après le chargement. Aucune valeur n’est enregistrée par cette page. Garde cet onglet ouvert et sauvegarde les deux valeurs dans un gestionnaire de mots de passe.</p>
+<button id="create">Créer ma clé sur ce téléphone</button>
+<p id="msg" role="status"></p>
+<section hidden id="steps">
+<p>Conserve aussi ce fichier chiffré avec une copie séparée du mot de passe.</p>
+<a id="backup" download="pianOrizon.p12">Sauvegarder la clé chiffrée</a>
+<p>Dans <a href="https://github.com/pierkiroule/PianoRizon/settings/secrets/actions" target="_blank" rel="noopener noreferrer">Secrets GitHub Actions</a>, crée deux « New repository secret ». Copie chaque valeur dans le champ Secret du nom indiqué.</p>
+<code>ANDROID_KEYSTORE_BASE64</code><br><button id="copyKey">Copier la valeur de la clé</button>
+<p><code>ANDROID_KEY_PASSWORD</code><br><button id="copyPass">Copier le mot de passe</button></p>
+<p>Une fois les deux secrets enregistrés, lance « Run workflow » sur la branche main depuis <a href="https://github.com/pierkiroule/PianoRizon/actions/workflows/android.yml" target="_blank" rel="noopener noreferrer">GitHub Actions Android</a>. Ferme cet onglet après sauvegarde. Ne communique jamais ces valeurs par message.</p>
+</section>
+<script src="forge.min.js"></script><script src="signature.js"></script></html>
