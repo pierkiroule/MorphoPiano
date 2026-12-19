@@ -24,7 +24,7 @@ export class Resonator {
   const f=440*2**((n-69)/12),pan=.29*Math.sin(n*2.39)+.18*(n-60)/48
   for(const x of a){
    if(x.n===n){x.down=false;x.stolen=true}
-   else if(!x.stolen&&[0,5,7].includes(Math.abs(x.n-n)%12))x.bloom=Math.min(.38,x.bloom+.14*v)
+   else if(!x.stolen&&[0,5,7].includes(Math.abs(x.n-n)%12))x.bloom=Math.min(.15,x.bloom+.055*v)
   }
   if(a.length>=16){
    let i=0
@@ -33,8 +33,8 @@ export class Resonator {
   }
   const pitch=f*(k===3&&n>33?.5:1)
   a.push({n,k,v,age:0,amp:0,down:true,decay:1,bloom:0,stolen:false,
-   step:pitch/this.rate,phase:0,wide:0,h:pitch*4<this.rate*.44?1:0,
-   attack:1-Math.exp(-2/(Math.min(.16,attacks[k])*this.rate)),release:Math.exp(-5/(tails[k]*this.rate)),
+   warm:Math.min(.83,.16+pitch/2700),step:pitch/this.rate,phase:0,wide:0,h:pitch*4<this.rate*.44?1:0,
+   attack:1-Math.exp(-2/(Math.min(.16,attacks[k])*this.rate)),release:Math.exp(-8/(tails[k]*this.rate)),
    gain:(.036+.098*v)*Math.min(1,Math.sqrt(1500/f)),l:Math.sqrt(.5-pan),r:Math.sqrt(.5+pan)})
  }
  render(l,r,start=0,end=l.length,add=false){
@@ -68,11 +68,11 @@ export class Resonator {
     // The first partial fades into the slow envelope, even after a short key press.
     const early=Math.min(1,t/.012)*(1-x.amp)
     const shape=x.amp+.74*early
-    const s=t===0?0:(y*shape+(x.bloom+.14*early)*o)*x.decay*x.gain/(1+.24*t)
+    const s=t===0?0:((y*(1-x.warm)+b*x.warm)*shape+(x.bloom+.045*early)*o)*x.decay*x.gain/(1+.64*t)
     x.bloom*=1-3*dt
     left+=s*x.l;right+=s*x.r
    }
-   const gain=this.depth*1.65/Math.sqrt(1+.15*a.length)
+   const gain=this.depth*1.18/Math.sqrt(1+.25*a.length)
    left*=gain;right*=gain
    l[i]=(add?l[i]:0)+left/(1+Math.abs(left))
    r[i]=(add?r[i]:0)+right/(1+Math.abs(right))
