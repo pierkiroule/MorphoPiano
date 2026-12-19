@@ -79,7 +79,7 @@ class Bank{
 
   const level=balanceFactor(m,mix,this.trims.get(balanceKey(m)));
   for(const ch of [2,3,4,5,6]){this.cc(ch,7,ch===2?100:100*level);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
-  this.cc(2,11,115*b.original);this.cc(2,91,20);
+  this.cc(2,11,m.resonance!=null?115:115*b.original);this.cc(2,91,20);
   const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,115*b.morph*Math.sqrt(fusion));this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);const layer=rank(m);
   if(layer)this.cc(5,10,layer[5]);
@@ -301,10 +301,10 @@ class Bank{
   if(note.channel===7)v*=this.ear.replyGain;
   const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(!refs&&this.send([144+note.channel-1,note.n,Math.max(1,byte(v))])&&note.channel===7&&this.mix>.02)this.response?.(note.n,v*this.mix);this.refs.set(key,refs+1);}
  private end(note:Routed){const key=note.channel+':'+note.n;const refs=this.refs.get(key)??0;if(refs<=1){this.refs.delete(key);this.send([128+note.channel-1,note.n,0]);}else this.refs.set(key,refs-1);}
- on(n:number,v:number){const m=this.profile;if(!m||n<21||n>108)return;if(this.solo&&this.owner===n)this.endSolo();this.release(n);this.held.add(n);if(m.drift){const d=Math.sin(++this.noteCount*.31)*m.drift*25;for(const ch of [3,4,5,6])this.cc(ch,10,64+48*(m.pan??0)+d);}
-  const a:Routed[]=[{channel:2,n}];this.start(a[0],v);this.stopReplies();
+ on(n:number,v:number,direct=false){const m=this.profile;if(!m||n<21||n>108)return;if(this.solo&&this.owner===n)this.endSolo();this.release(n);this.held.add(n);if(m.drift){const d=Math.sin(++this.noteCount*.31)*m.drift*25;for(const ch of [3,4,5,6])this.cc(ch,10,64+48*(m.pan??0)+d);}
+  const a:Routed[]=direct?[]:[{channel:2,n}];if(!direct)this.start(a[0],v);this.stopReplies();
   if(m.midiOff){this.active.set(n,a);return;}
-  for(const p of transformedNotes(n,v,m)){const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
+  for(const p of transformedNotes(n,v,m)){if((direct||m.resonance!=null)&&p.n===n)continue;const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
   if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
   const layer=rank(m);
@@ -380,7 +380,7 @@ export class NativeMorph{
    this.used[this.index]=true;
    if(changed&&this.pedal)bank.sustain(true);
  }
- on(n:number,v:number){if(n<21||n>108)return;this.ear.on(n,v,performance.now());this.banks[this.index].on(n,v);}
+ on(n:number,v:number,direct=false){if(n<21||n>108)return;this.ear.on(n,v,performance.now());this.banks[this.index].on(n,v,direct);}
  off(n:number){
    this.ear.off(n,performance.now());this.banks[this.index].off(n);
    if(this.used[1-this.index])this.banks[1-this.index].off(n);
@@ -394,3 +394,4 @@ export class NativeMorph{
    this.banks.forEach((b,i)=>{if(this.used[i])b.panic();});
  }
 }
+
