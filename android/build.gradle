@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' version '8.9.2' }
 def key = System.getenv('SIGNING_STORE')
 def pass = System.getenv('SIGNING_PASSWORD')
+def buildNumber = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
 android {
  namespace 'fr.pianorizon.mobile'
  compileSdk 35
@@ -9,8 +10,8 @@ android {
   applicationId 'fr.pianorizon.mobile'
   minSdk 29
   targetSdk 35
-  versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-  versionName "1.0.${versionCode}"
+  versionCode = buildNumber
+  versionName = "1.0."+buildNumber
   externalNativeBuild { cmake { cppFlags '-std=c++17' } }
  }
  externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }

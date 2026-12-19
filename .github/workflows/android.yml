@@ -33,10 +33,13 @@ jobs:
           if-no-files-found: error
       - name: Publish Android beta
         env:
+          HAS_STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/build/outputs/apk/debug/*.apk pianOrizon.apk
           sha256sum pianOrizon.apk > SHA256SUMS
           if ! gh release view android-beta >/dev/null 2>&1; then
             gh release create android-beta --target "$GITHUB_SHA" --prerelease --title "pianOrizon · Android bêta" --notes "Android 10+. Version de test. La signature temporaire peut imposer une réinstallation. Sauvegardez vos créations avant toute désinstallation." pianOrizon.apk SHA256SUMS
+          elif [ "$HAS_STORE" = "true" ]; then
+            gh release upload android-beta pianOrizon.apk SHA256SUMS --clobber
           fi
