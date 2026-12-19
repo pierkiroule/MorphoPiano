@@ -36,6 +36,18 @@ function rank(m:Morph){
  if(!m.color||m.echo||m.voice2)return;
  return (m.editionNo===2?orchestra:ranks)[m.id];
 }
+// Channel 6 carries a continuous signature. User-specified dual voices take priority.
+const profiles=['felt','cinema','dream','noir','vintage','ether','archipel','pluie','vestige','pulsar','aurore','balancier']
+const shifts=[0,0,12,0,0,-12,12,0,-12,0,0,12,
+ -12,0,-12,0,12,-12,12,0,-12,0,12,0,
+ 0,12,12,-12,0,0,12,-12,12,-12,0,12]
+const levels=[76,68,55,59,80,61,57,65,56,68,88,49,
+ 63,66,74,60,48,45,56,67,62,70,53,60,
+ 64,58,50,59,76,80,46,74,79,51,60,57]
+function colourIndex(id:string){
+ return id.startsWith('pat')?12+Number(id.slice(3)):id.startsWith('cosmos')?24+Number(id.slice(6)):profiles.indexOf(id)
+}
+function depth(x:number){return .28*x+.72*Math.sqrt(Math.max(0,x))}
 class Bank{
  trims=new Map<string,number>();
  private ear:Listening;
@@ -70,8 +82,8 @@ class Bank{
    this.stopReplies();this.memory=[];this.phrase++;this.keys.clear();this.pulseKey=null;this.rain=null;this.profile=null;
  }
  changes(m:Morph){return !this.profile||this.profile.id!==m.id||this.profile.voice!==m.voice||this.profile.voice2!==m.voice2||this.profile.color!==m.color||rank(this.profile)!==rank(m);}
- configure(m:Morph,mix:number){const changed=this.changes(m);if(changed){if(this.profile)this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,m.id.startsWith('pat')?m.voice:'strings');this.voice(5,rank(m)?.[0]??m.voice);this.voice(6,m.voice2??m.voice);}
-  this.profile=m;this.mix=mix;if(mix<.03)this.stopReplies();const b=blend(mix);
+ configure(m:Morph,mix:number){const changed=this.changes(m);if(changed){if(this.profile)this.panic();this.values.clear();this.voice(2,'cfx');if(m.color){this.voice(7,m.color);this.cc(7,64,0);}this.voice(3,m.voice);this.voice(4,m.id.startsWith('pat')?m.voice:'strings');this.voice(5,rank(m)?.[0]??m.voice);this.voice(6,m.voice2??m.color??m.voice);}
+  this.profile=m;this.mix=mix;if(mix<.03)this.stopReplies();const b=blend(depth(mix));
   if(m.color){const depth=({felt:30,cinema:104,dream:64,noir:50,vintage:89,ether:19,archipel:88,pluie:98,vestige:80,pulsar:22,aurore:73,balancier:46} as Record<string,number>)[m.id]??60;
    this.cc(7,91,10+mix*depth);this.cc(7,10,64+mix*(m.id==='dream'?19:m.id==='cinema'?-14:0));this.cc(7,7,90+37*(m.presence??.7));this.responseLevel();this.cc(7,74,50+mix*(m.brightness-38));
    this.cc(7,93,m.chorus*mix);
@@ -80,7 +92,7 @@ class Bank{
   const level=balanceFactor(m,mix,this.trims.get(balanceKey(m)));
   for(const ch of [2,3,4,5,6]){this.cc(ch,7,ch===2?100:100*level);if(ch===2)this.cc(ch,10,64);else if(!m.drift||changed)this.cc(ch,10,64+48*(m.pan??0));}
   this.cc(2,11,m.resonance!=null?115:115*b.original);this.cc(2,91,20);
-  const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,115*b.morph*Math.sqrt(fusion));this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
+  const fusion=m.voice2?(m.fusion??.5):0;this.cc(3,11,115*b.morph*Math.sqrt(1-fusion));this.cc(6,11,m.voice2?115*b.morph*Math.sqrt(fusion):m.color?(levels[colourIndex(m.id)]??60)*b.morph:0);this.cc(6,74,m.brightness);this.cc(6,91,m.reverb);this.cc(6,93,m.chorus);this.cc(3,74,m.brightness);this.cc(3,91,m.reverb);this.cc(3,93,m.chorus);
   this.cc(4,11,115*b.morph*m.strings);this.cc(4,91,m.reverb);this.cc(4,74,55);const layer=rank(m);
   if(layer)this.cc(5,10,layer[5]);
   this.cc(5,11,(layer?.[4]??115)*b.morph);this.cc(5,74,m.brightness);this.cc(5,91,m.reverb);this.cc(5,93,m.chorus);
@@ -306,6 +318,12 @@ class Bank{
   if(m.midiOff){this.active.set(n,a);return;}
   for(const p of transformedNotes(n,v,m)){if((direct||m.resonance!=null)&&p.n===n)continue;const r={channel:3,n:p.n};a.push(r);this.start(r,p.v);}
   if(m.voice2){const r={channel:6,n};a.push(r);this.start(r,v);}
+  else if(m.color){
+   const i=colourIndex(m.id),pitch=n+(shifts[i]??0)
+   const r={channel:6,n:pitch<21||pitch>108?n:pitch}
+   a.push(r)
+   this.start(r,Math.min(127,v+.13*(127-v)*Math.sqrt(v/127)))
+  }
   if(m.strings>0){const r={channel:4,n};a.push(r);this.start(r,v);}
   const layer=rank(m);
   if(layer&&n>=layer[1]&&n<=layer[2]&&(m.id!=='dream'||v>=82)&&!(m.editionNo===2&&m.id==='felt'&&v>64)){

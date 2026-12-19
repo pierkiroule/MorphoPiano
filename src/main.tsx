@@ -23,7 +23,6 @@ import {padContext} from './air';
 import {listSounds,removeSound,type Sound} from './sounds';
 import {panel,layouts,toggle,tools,type Tool} from './panel';
 import {isolatedCapture,pickSound,prepareFiles,endLoop,airNote,configureAir,unlock,silence,pianoMix,usesAir,skies,hints} from './air';
-import {lessons} from './guide';
 import {gestures,controls,adjust} from './lutherie';
 import {Studio} from './StudioPanel';
 import {archive,audition,type Listen} from './studio';
@@ -491,8 +490,6 @@ function App(){
    if(custom)setCustom(next);
    else setProfiles(prev=>({...prev,[variant.id]:next}));
  }
- const lesson=profile.color&&!custom?lessons[profile.id]:undefined;
- const answeredHere=ready&&responseId===profile.id;
  useEffect(()=>{
    const el=dialog.current!;
    if(view==='play'){el.close();return;}
@@ -516,12 +513,7 @@ function App(){
  const widgets:Record<Tool,React.ReactNode>={
  mix: <div className="morph-mix"><div className="mix-label"><span>Piano</span><b>{Math.round(mix*100)} %</b><span>Orizon</span></div><input aria-label="Intensité de l’Orizon" type="range" min="0" max="1" step=".01" value={mix} onChange={e=>manual(Number(e.target.value))}/><div className="mix-actions"><button onClick={()=>manual(0)}>Piano seul</button><button onClick={toggleOsc} aria-pressed={oscillate} className={oscillate?'selected':''}>{oscillate?'Figer':'Va-et-vient'}</button><button onClick={()=>manual(1)}>Orizon seul</button></div></div>,
  record: <div className="record-panel"><strong>{recording?'Prise MIDI · 3 min max':'Mon impro'}</strong><button className="primary" disabled={busy} onClick={()=>ready?record():navigate("usb")}>{recording?(take.current?'■ Terminer':'Annuler'):'● Enregistrer'}</button></div>,
- guide:<div className="edition-description"> {playArt?playArt.morph.description:!mix&&!oscillate?<button className="try-sound" onClick={()=>manual(.75)}>Piano seul · retrouver l’Orizon</button>:lesson?
- <div className="lesson" aria-live="polite">
-   <strong>{answeredHere?'À explorer':'Essaie ce geste'}</strong>
-   <span>{lesson[answeredHere?1:0]}</span>
-   {answeredHere&&<button aria-label="Revoir le premier geste" onClick={restartGuide}>↺</button>}
- </div>:profile.description}</div>,
+ guide:<div className="edition-description">{mix||playArt?visibleProfile.name:"Piano seul"}</div>,
  air:<button onClick={()=>navigate('sky')}>{world?'Grain•°':'Atmosphère'} · {skies[air]}</button>,
  pedal:<button onClick={()=>navigate('pedal')}>Pédale · {period} s</button>,
  edit:<button onClick={modify}>Modifier cet O°</button>,

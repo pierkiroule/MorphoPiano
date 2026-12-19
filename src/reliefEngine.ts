@@ -10,7 +10,7 @@ const colours=[
 , ...particles.map(p=>[...p[5]])];
 export function reliefSettings(index:number,mix:number){
  const [oct,grain,size,volume]=colours[index]??colours[0];
- return [oct,grain,size,volume*Math.sin(Math.PI*.5*Math.min(1,Math.max(0,mix)))];
+ return [oct,grain,size,volume*Math.sin(Math.PI*.5*Math.sqrt(Math.min(1,Math.max(0,mix))))];
 }
 export function roomImpulse(c:BaseAudioContext,seconds:number){
  const b=c.createBuffer(2,Math.round(c.sampleRate*seconds),c.sampleRate);
@@ -40,3 +40,4 @@ export class SoundCheck {
   return this.phase;
  }
 }
+

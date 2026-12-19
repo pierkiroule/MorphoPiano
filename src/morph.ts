@@ -27,7 +27,7 @@ export function nativeSettings(m:Morph,mix:number){return {voice:m.voice,volume:
 export function normalizeMorph(base:Morph,raw:unknown):Morph{if(!raw||typeof raw!=='object')return {...base};const r=raw as Partial<Morph>,m={...base};if(Number.isInteger(r.resonance)&&r.resonance!>=0&&r.resonance!<12)m.resonance=r.resonance;if(r.midiOff===true)m.midiOff=true;if(r.audioFX===true)m.audioFX=true;if(typeof r.autoAir==='boolean')m.autoAir=r.autoAir;for(const k of ['wear','reactivity'] as const)if(Number.isFinite(r[k]))m[k]=unit(r[k]!);
  if(Number.isInteger(r.second)&&r.second!>=0&&r.second!<=12)m.second=r.second;
  if(Number.isInteger(r.seed))m.seed=r.seed!>>>0;
- if(r.editionNo===2)m.editionNo=2;if(Number.isInteger(r.air)&&r.air!>=0&&r.air!<=16)m.air=r.air;if(m.air===4&&typeof r.soundId==='string'&&/^[a-f0-9]{64}$/.test(r.soundId))m.soundId=r.soundId;if(Number.isFinite(r.airLevel))m.airLevel=airVolume(r.airLevel);if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['presence','shapeA','shapeB','attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={presence:[0,1],shapeA:[.5,1.5],shapeB:[.5,1.5],attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string')m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<24)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
+ if(r.editionNo===2)m.editionNo=2;if(Number.isInteger(r.air)&&r.air!>=0&&r.air!<=16)m.air=r.air;if(m.air===4&&typeof r.soundId==='string'&&/^[a-f0-9]{64}$/.test(r.soundId))m.soundId=r.soundId;if(Number.isFinite(r.airLevel))m.airLevel=airVolume(r.airLevel);if(YAMAHA_VOICES.some(v=>v.id===r.color))m.color=r.color;for(const k of ['brightness','reverb','chorus'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=byte(r[k]!);for(const k of ['presence','shapeA','shapeB','attack','release','velocity','delay','echo','octave','strings','warmth'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k])){const limits={presence:[0,1],shapeA:[.5,1.5],shapeB:[.5,1.5],attack:[.003,.18],release:[.12,1.8],velocity:[.4,1.15],delay:[0,.8],echo:[0,.45],octave:[-.32,.32],strings:[0,.4],warmth:[0,5]}[k];m[k]=Math.max(limits[0],Math.min(limits[1],r[k]!));}if(YAMAHA_VOICES.some(v=>v.id===r.voice))m.voice=r.voice!;if(typeof r.name==='string'&&r.name.trim())m.name=r.name.trim().slice(0,40);if(typeof r.description==='string'&&!legacyDescriptions.has(r.description))m.description=r.description.slice(0,120);if(YAMAHA_VOICES.some(v=>v.id===r.voice2)&&r.voice2!==m.voice)m.voice2=r.voice2; if(m.voice2)m.fusion=typeof r.fusion==='number'&&Number.isFinite(r.fusion)?Math.max(.15,Math.min(.85,r.fusion)):.5;for(const k of ['family','family2'] as const)if(Number.isInteger(r[k])&&r[k]!>=0&&r[k]!<24)m[k]=r[k];if(typeof r.visualBlend==='number'&&Number.isFinite(r.visualBlend))m.visualBlend=unit(r.visualBlend);for(const k of ['harmony','pan','drift'] as const)if(typeof r[k]==='number'&&Number.isFinite(r[k]))m[k]=k==='pan'?Math.max(-1,Math.min(1,r[k]!)):k==='harmony'?Math.max(0,Math.min(.22,r[k]!)):unit(r[k]!);return m;}
 
 export const INSTRUMENTS:Morph[]=MORPHS.map((m,i)=>{
  const [name,description,voice,color]=([
@@ -132,6 +132,48 @@ CATALOG.push(...RESONANCE);
 export const ALL=[...INSTRUMENTS,...PATINE,...RESONANCE];
 
 // Preserve storage and MIDI indices across editions. Only the stage order changes.
+// Fixed factory order. Keep saved MIDI indices and custom voices intact.
+const colours=[
+ 'Piano rond, doublé d’un velours électrique.',
+ 'Piano ample et éclats de vibraphone.',
+ 'Piano pop, attaque pincée et reflets électriques.',
+ 'Piano sombre et profondeur d’orgue.',
+ 'Orgue ample bordé de cordes.',
+ 'Clavecin sec et piano électrique grave.',
+ 'Piano électrique et perles de vibraphone.',
+ 'Vibraphone clair aux reflets de verre.',
+ 'Piano électrique sur un fond de piano grave.',
+ 'Piano jazz et battement électrique.',
+ 'Piano clair enveloppé de cordes.',
+ 'Piano numérique et fil de clavecin aigu.',
+ 'Piano doux à la doublure grave.',
+ 'Piano brillant à l’attaque nette.',
+ 'Deux pianos superposés dans le grave.',
+ 'Piano assourdi, légèrement voilé.',
+ 'Piano lumineux doublé à l’octave.',
+ 'Piano lointain à la traîne sombre.',
+ 'Piano clair aux harmoniques hautes.',
+ 'Piano rond et reflets en vagues.',
+ 'Piano pop aux accents graves.',
+ 'Piano mat et éclats brefs.',
+ 'Piano perlé, très aigu.',
+ 'Deux pianos fondus dans une longue résonance.',
+ 'Piano feutré parsemé de grains électriques.',
+ 'Piano clair et tintements de vibraphone.',
+ 'Deux couleurs de piano électrique superposées.',
+ 'Piano profond renforcé à l’octave grave.',
+ 'Piano clair et halo électrique latéral.',
+ 'Piano doux fondu dans les cordes.',
+ 'Vibraphone et scintillement numérique.',
+ 'Piano électrique et vagues de cordes graves.',
+ 'Piano et cordes aériennes.',
+ 'Piano sombre aux traces électriques.',
+ 'Piano électrique et cloches suspendues.',
+ 'Piano ample et résonance numérique aiguë.'
+]
+const legacyDescriptions=new Set([...ALL,...previous,...firstPress,...CATALOG].map(m=>m.description))
+ALL.forEach((m,i)=>{m.description=colours[i];CATALOG[i].description=colours[i]})
+
 const featured=new Set([0,1,4,6,10, 12,15,17,21,22, 24,25,27,32,35]);
 export const variants=new Set(ALL.filter((_,i)=>!featured.has(i)).map(m=>m.id));
 export function stageOrder(world:number){

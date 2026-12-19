@@ -14,8 +14,8 @@ export class Resonator {
  }
  message(e){
   const a=this.voices
-  if(e.kind==='reset'){a.length=0;this.pedal=false;this.depth=this.target=0;return}
-  if(e.kind==='setting'){this.patch=e.patch;this.enabled=e.patch!=null;this.target=Math.min(1,Math.max(0,e.mix));return}
+  if(e.kind==='reset'){this.enabled=false;a.length=0;this.pedal=false;this.depth=this.target=0;return}
+  if(e.kind==='setting'){this.patch=e.patch;this.enabled=e.patch!=null;this.target=Math.sqrt(Math.min(1,Math.max(0,e.mix)));return}
   if(e.kind==='pedal'){this.pedal=e.on;return}
   if(e.kind==='boundary'){this.pedal=false;for(const x of a)x.down=false;return}
   if(e.kind==='off'){for(const x of a)if(x.n===e.n)x.down=false;return}
@@ -34,8 +34,8 @@ export class Resonator {
   const pitch=f*(k===3&&n>33?.5:1)
   a.push({n,k,v,age:0,amp:0,down:true,decay:1,bloom:0,stolen:false,
    step:pitch/this.rate,phase:0,wide:0,h:pitch*4<this.rate*.44?1:0,
-   attack:1-Math.exp(-2/(attacks[k]*this.rate)),release:Math.exp(-5/(tails[k]*this.rate)),
-   gain:(.036+.098*v)*Math.min(1,Math.sqrt(1000/f)),l:Math.sqrt(.5-pan),r:Math.sqrt(.5+pan)})
+   attack:1-Math.exp(-2/(Math.min(.16,attacks[k])*this.rate)),release:Math.exp(-5/(tails[k]*this.rate)),
+   gain:(.036+.098*v)*Math.min(1,Math.sqrt(1500/f)),l:Math.sqrt(.5-pan),r:Math.sqrt(.5+pan)})
  }
  render(l,r,start=0,end=l.length,add=false){
   const a=this.voices,dt=1/this.rate
@@ -65,7 +65,10 @@ export class Resonator {
      case 10:y=.43*(b+w)+.14*h*sin(3*p+.28*slow);break
      default:y=.42*w+.38*o+.2*h*sin(3.002*p)
     }
-    const s=t===0?0:(y+x.bloom*o)*x.amp*x.decay*x.gain/(1+.24*t)
+    // The first partial fades into the slow envelope, even after a short key press.
+    const early=Math.min(1,t/.012)*(1-x.amp)
+    const shape=x.amp+.74*early
+    const s=t===0?0:(y*shape+(x.bloom+.14*early)*o)*x.decay*x.gain/(1+.24*t)
     x.bloom*=1-3*dt
     left+=s*x.l;right+=s*x.r
    }
