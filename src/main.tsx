@@ -87,6 +87,7 @@ function App(){
  const [audioSlot,setAudioSlot]=useState<HTMLDivElement|null>(null);
  const [connectAll,requestAudio]=useState(false);
  const [audioLive,setAudioLive]=useState(false);
+ const [audioPending,setAudioPending]=useState(false);
  const [midiFX,setMidiFX]=useState(()=>{try{return localStorage.getItem('po-midi-fx')!=='off'}catch{return true}});
  const [audioFX,setAudioFX]=useState(false);
  const [synth,setSynth]=useState(false),[patch,setPatch]=useState(-1),[synthError,setSynthError]=useState(''),[startingSynth,startSynth]=useState(false);
@@ -108,7 +109,7 @@ function App(){
  }
  function toggleMidi(){
   try{localStorage.setItem('po-midi-fx',midiFX?'off':'on')}catch{}
-  setMidiFX(!midiFX);
+  if(!midiFX&&!state.current.mix)manual(.65);setMidiFX(v=>!v);
  }
 
  function connectPiano(){
@@ -551,7 +552,7 @@ function App(){
  </div>
  {!demo&&<div style={{display:"flex",flexWrap:"wrap",justifyContent:"center"}} className="fx-switches">
  <button disabled={busy} aria-pressed={midiFX} onClick={toggleMidi}>MIDI FX</button>
- <button disabled={busy||!ready} aria-pressed={audioFX&&audioLive} onClick={()=>{if(audioLive)setAudioFX(!audioFX);else{requestAudio(true);setImmersive(false);setTimeout(()=>document.querySelector(".po-relief")?.scrollIntoView({block:"center"}),120)}}}>AUDIO FX</button>
+ <button type="button" disabled={busy||!ready} aria-pressed={audioFX&&audioLive} onClick={()=>{setImmersive(false);requestAudio(true)}}>{audioPending?'ANNULER':'AUDIO FX'}</button>
  <button disabled={busy||!ready||startingSynth} aria-pressed={synth} onClick={toggleSynth}>{startingSynth?'…':'SYNTH'}</button>
  </div>}
  {synthError&&<p role="alert">{synthError}</p>}
@@ -581,7 +582,7 @@ function App(){
  {!demo&&pinned.length>0&&<div className="side-pins">{[0,1].map(side=><div key={side}>{pinned.filter((_,i)=>i%2===side).map(x=><button key={x.id} disabled={busy} onClick={x.run}>{x.name}</button>)}</div>)}</div>}
  </div>
  <ResoBar key={memoryKey} storage={memoryKey} ref={listener} m={variant} ready={ready} locked={busy||comparing||view==='loop'} mode={mode} compare={compare}/>
- {ready&&!busy&&!demo&&(view==="play"||view==="library"||view==="sky"||intro)&&<Relief enable={setAudioFX} slot={intro?audioSlot:null} requested={connectAll} consume={()=>requestAudio(false)} live={setAudioLive} engine={native.current} index={index} mix={audioFX?mix:0}/>}
+ {ready&&!busy&&!demo&&(view==="play"||view==="library"||view==="sky"||view==="lab"||intro)&&<Relief pending={setAudioPending} enable={v=>{setAudioFX(v);if(v&&!state.current.mix)manual(.65)}} slot={intro?audioSlot:null} requested={connectAll} consume={()=>requestAudio(false)} live={setAudioLive} engine={native.current} index={index} mix={audioFX?mix:0}/>}
  {!demo&&expanded&&<><details><summary>Gestes du soleil</summary><p className="gesture-guide">Glisse sur le soleil pour changer d’O•° ↔ ou doser la morphose ↕. Touche un repère pour choisir un son. Tourne la couronne pour affiner. Double touche pour l’immersion, appui long pour le Labo.</p></details>
  <section className="deck">
  {layout.order.map(k=>k!=='record'&&layout.show.includes(k)&&widgets[k]&&<div key={k} className={'tile '+(layout.wide.includes(k)?'wide':'')}>{widgets[k]}</div>)}

@@ -135,23 +135,46 @@ public class Piano extends Activity {
   Thread reader;
   File pcm;
   RandomAccessFile source;
-  @JavascriptInterface public synchronized int record(int id){
+  private final java.util.concurrent.ArrayBlockingQueue<byte[]> liveBlocks=new java.util.concurrent.ArrayBlockingQueue<>(5);
+  private int liveToken=0;
+  @JavascriptInterface public synchronized int monitor(int id,int token){
+   if(running)return -3;
+   int rate=startInput(id,true);
+   if(rate>0)liveToken=token;
+   return rate;
+  }
+  @JavascriptInterface public synchronized String pollAudio(int token){
+   if(token!=liveToken||!running||failed)return "lost";
+   byte[] block=liveBlocks.poll();
+   return block==null?"":Base64.encodeToString(block,Base64.NO_WRAP);
+  }
+  @JavascriptInterface public synchronized void stopMonitor(int token){
+   if(liveToken==token)clear();
+  }
+  @JavascriptInterface public synchronized int record(int id){return startInput(id,false);}
+  private int startInput(int id,boolean monitor){
    clear();
    if(!foreground||!permitted())return -1;
    boolean found=false;
    for(AudioDeviceInfo d:audio.getDevices(AudioManager.GET_DEVICES_INPUTS))if(d.getId()==id&&d.getType()==AudioDeviceInfo.TYPE_USB_DEVICE)found=true;
    if(!found)return -2;
    int rate=begin(id);if(rate<=0)return rate;
-   pcm=new File(getCacheDir(),"usb.pcm");
+   if(!monitor)pcm=new File(getCacheDir(),"usb.pcm");
    failed=false;running=true;
    reader=new Thread(()->{
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
-    try(FileOutputStream file=new FileOutputStream(pcm)){
+    try(FileOutputStream file=monitor?null:new FileOutputStream(pcm)){
      byte[] block=new byte[8192];int count=0,empty=0;
      while(running){
       int n=readFrames(block);
-      if(n<0||(count+=n)>rate*190||(n==0&&++empty>20)){failed=true;break;}
-      if(n>0){empty=0;file.write(block,0,n*8);}
+      if(n<0||(!monitor&&(count+=n)>rate*190)||(n==0&&++empty>20)){failed=true;break;}
+      if(n>0){
+       empty=0;
+       if(monitor){
+        byte[] copy=Arrays.copyOf(block,n*8);
+        if(!liveBlocks.offer(copy)){liveBlocks.poll();liveBlocks.offer(copy);}
+       }else file.write(block,0,n*8);
+      }
      }
     }catch(Exception e){failed=true;}finally{running=false;end();}
    });reader.start();return rate;
@@ -168,7 +191,7 @@ public class Piano extends Activity {
    try{byte[] data=new byte[131072];int n=source.read(data);return n<1?"":Base64.encodeToString(data,0,n,Base64.NO_WRAP);}catch(Exception e){return "";}
   }
   @JavascriptInterface public synchronized void clear(){
-   if(reader!=null)finish();close(source);source=null;if(pcm!=null)pcm.delete();pcm=null;
+   if(reader!=null)finish();liveToken=0;liveBlocks.clear();close(source);source=null;if(pcm!=null)pcm.delete();pcm=null;
   }
   OutputStream sink; Uri uri;
   @JavascriptInterface public synchronized boolean save(String name,String mime){

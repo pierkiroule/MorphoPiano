@@ -8,3 +8,8 @@
 .console .fx-switches button[aria-pressed=true]:before{content:'● '}
 .console .fx-switches button[aria-pressed=true]{color:#19171b;background:var(--edition,#efd1aa)}
 .console .fx-switches button:disabled{opacity:.5}
+
+.console .po-relief[data-setup=true]{position:fixed;z-index:100;bottom:calc(78px + env(safe-area-inset-bottom));inset-inline:12px;padding:14px;background:#1a171efc;border:1px solid #ffcfa969;border-radius:20px;max-height:46dvh;overflow:auto;pointer-events:auto}
+.console .po-relief[data-setup=true] small{width:100%}
+.console .fx-switches button{min-height:44px;touch-action:manipulation;pointer-events:auto;white-space:nowrap}
+@media(max-width:440px){.console .fx-switches{gap:5px}.console .fx-switches button{padding:7px 9px;letter-spacing:.04em}}
