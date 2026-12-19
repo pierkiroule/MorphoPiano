@@ -1,3 +1,4 @@
+import {Culture} from './Culture';
 import {stereoCheck} from './stereoCheck';
 import {balanceKey,measuredTrim,rms} from './equilibre';
 import {discoverInputs} from './edition';
@@ -287,6 +288,7 @@ function App(){
  }
  function handleMidi(d:Uint8Array){if(!native.current||transport.current)return;const e=decodePianoMessage(d);if(!e)return;
   if(viewRef.current==='loop'&&loop.current?.midi(e))return;
+  if(viewRef.current==='lab')window.dispatchEvent(new CustomEvent('po-lab-midi',{detail:e}));
   if(e.kind==='on'){if(!midiSeenRef.current){midiSeenRef.current=true;setMidiSeen(true);}noteOn(e.note,e.velocity);listener.current?.on(e.note,e.velocity);}
   else if(e.kind==='off'){noteOff(e.note);listener.current?.off(e.note);}
   else if(e.kind==='sustain'){sustain(e.down);listener.current?.pedal(e.down);}
@@ -673,6 +675,14 @@ function App(){
  {studies.length>0&&<details open className="atelier-details"><summary>Mes créations <span>{studies.length}</span></summary><div className="editor">{studies.map(s=><div key={s.id} className="study-row"><button disabled={busy} onClick={()=>recallStudy(s)}>{s.name}</button><button aria-label={"Supprimer "+s.name} onClick={()=>confirm("Supprimer "+s.name+" ?")&&setStudies(prev=>prev.filter(x=>x.id!==s.id))}>×</button></div>)}</div></details>}
  <h3>Épingler sur Mon Piano</h3><div className="pins">{pinList.map(x=><button key={x.id} aria-pressed={layout.pins.includes(x.id)} onClick={()=>setLayout({...layout,pins:toggle(layout.pins,x.id),show:[...new Set([...layout.show,'pins' as Tool])]})}>{x.name}</button>)}</div></>}
  <div hidden={view!=='lab'}>
+ <Culture active={view==='lab'} ready={ready} busy={busy||recording} engine={native} profile={profile} mix={mix}
+ live={m=>{preview(m);setMidiFX(true);manual(.8);navigate('play')}}
+ keep={m=>{
+  if(studies.length>=40)return false;
+  setStudies(prev=>[{id:crypto.randomUUID(),name:m.name.slice(0,40),morph:m,mix:.8},...prev]);
+  return true;
+ }}/>
+ <details className="atelier-details"><summary>Réglages et fusion</summary>
  <details className="atelier-details"><summary>Réso•° · {['Figé','Vivant','Évolutif'][mode]}</summary>
  <div className="pins">{['Figé','Vivant','Évolutif'].map((name,i)=><button key={name} disabled={busy} aria-pressed={mode===i} onClick={()=>{modeSet(i);try{localStorage.setItem('po-mode',String(i))}catch{}}}>{name}</button>)}</div>
  <p>{['Réglages fixes.','Adaptation entre tes phrases, sans mémoire durable.','Apprentissage local par O•°. Seules les statistiques et les réglages sont conservés.'][mode]}</p>
@@ -711,7 +721,7 @@ function App(){
  </div>
  <div hidden={!chem}>   <div className="study-save"><input aria-label="Nom de ma version" maxLength={40} placeholder="Nom de ma version" value={studyName} onChange={e=>setStudyName(e.target.value)}/><button className="primary" disabled={comparing} onClick={saveStudy}>Conserver</button></div>
  <button className="primary" onClick={()=>navigate('play')}>Jouer</button></div>
- {notice&&<p role="status">{notice}</p>}</div>
+ </details> {notice&&<p role="status">{notice}</p>}</div>
  {(view==="edition")&&<WorkPanel key="work" goPlay={()=>navigate("play")} selected={selected} choose={id=>{select(id);invalidateMaster();setWorkMessage("");}} work={work} studies={studies} change={changeWork} undo={undo} canUndo={history.length>0} ready={ready} busy={busy} recording={recording} play={run} stop={cancelTransport} replace={replace} position={position} message={workMessage} hasMaster={masterReady} masterInfo={masterInfo} restoring={restoring} studio={masterReady&&master.current&&<Studio hasFX={master.current.work.clips.some(c=>c.settings.some(x=>x.morph.audioFX))} mix={selectMix} hasAir={master.current.work.clips[0].settings.some(x=>!!x.morph.air)} separate={!!master.current.piano} key={master.current.work.clips[0].id+String(master.current.raw.pianoOnly)} id={master.current.work.clips[0].id} raw={master.current.raw} busy={busy} live={live} start={liveListen} stop={cancelTransport} ready={processedReady} clear={()=>{if(master.current)master.current.pcm=null;setProcessedReady(false);setWorkMessage('');}} render={prepareMaster} hear={()=>void listenMaster(false)} save={(f,original)=>void (f==='MP3'?exportMP3(original):f==='Vidéo'?exportVideo(original):exportMaster(original))}/>} encoding={encoding}/>}
  </div>{!demo&&tabs.some(v=>v===view)&&nav}</dialog>
  </main>;
