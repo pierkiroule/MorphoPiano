@@ -4,10 +4,9 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Configure Android CI'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +21,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: npm install && npm run build
+      - run: sed -i 's|<head>|<head><script src="./mobile.js"></script>|' dist/index.html
       - run: gradle -p android assembleDebug --no-daemon
         env:
           SIGNING_STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -31,3 +31,12 @@ jobs:
           name: pianOrizon-Android
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Publish Android beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/build/outputs/apk/debug/*.apk pianOrizon.apk
+          sha256sum pianOrizon.apk > SHA256SUMS
+          if ! gh release view android-beta >/dev/null 2>&1; then
+            gh release create android-beta --target "$GITHUB_SHA" --prerelease --title "pianOrizon · Android bêta" --notes "Android 10+. Version de test. La signature temporaire peut imposer une réinstallation. Sauvegardez vos créations avant toute désinstallation." pianOrizon.apk SHA256SUMS
+          fi

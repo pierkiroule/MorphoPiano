@@ -60,7 +60,7 @@ export function Relief({enable,slot,requested,consume,live,index,mix,engine}:{en
    await ctx.resume();signal.throwIfAborted();
    let saved='';
    try{saved=localStorage.getItem('po-usb-input')||''}catch{}
-   const ports=await discoverInputs(true);
+   const ports=(window as any).PianoAndroid?(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'):await discoverInputs(true);
    signal.throwIfAborted();
    const {selected:input,eligible}=reliefInputs(ports,choice||saved);
    if(!input){

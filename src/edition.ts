@@ -9,7 +9,7 @@ export function wav24(pcm:PCM):Blob{
  let pos=44;for(let i=0;i<pcm.frames;i++)for(const ch of pcm.channels){const x=Math.max(-1,Math.min(1,Number.isFinite(ch[i])?ch[i]:0));const a=Math.round(x*(x<0?8388608:8388607));v.setUint8(pos++,a&255);v.setUint8(pos++,(a>>8)&255);v.setUint8(pos++,(a>>16)&255);}
  return new Blob([buffer],{type:'audio/wav'});
 }
-export async function listInputs(){if(!navigator.mediaDevices?.enumerateDevices)throw Error('USB Audio indisponible.');return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications');}
+export async function listInputs(){if((window as any).usbInputs)return (window as any).usbInputs() as MediaDeviceInfo[];if(!navigator.mediaDevices?.enumerateDevices)throw Error('USB Audio indisponible.');return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications');}
 export async function discoverInputs(askPermission=false){
  let devices=await listInputs();
  if(askPermission&&!devices.some(d=>d.label)){
@@ -20,9 +20,17 @@ export async function discoverInputs(askPermission=false){
  }
  return devices;
 }
-export function download(data:Blob,name:string){const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
+export function download(data:Blob,name:string){if((window as any).savePiano){void (window as any).savePiano(data,name);return}const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 export async function captureEdition(id:string,replay:()=>Promise<void>,signal:AbortSignal,tail=3500,allowMono=false,diagnostic=false):Promise<PCM>{
  if(!id)throw Error('Choisis explicitement une entrée audio USB.');if(signal.aborted)throw new DOMException('Interrompu','AbortError');
+ if(id.startsWith('native-')&&(window as any).readUsb){
+  const raw:PCM=await (window as any).readUsb(id,replay,signal,tail)
+  const input=inspectAudio(raw.channels)
+  if(diagnostic)return {...raw,input}
+  if(allowMono&&['Mono','Double mono','Canal manquant'].includes(input.image))
+   return {...raw,pianoOnly:true,channels:[raw.channels[input.right>input.left?1:0]],input}
+  return {...raw,pianoOnly:true,input:verifyStereo(raw.channels)}
+ }
  const c=new AudioContext({latencyHint:'playback'});let stream:MediaStream|null=null;let source:MediaStreamAudioSourceNode|null=null;let node:AudioWorkletNode|null=null;let failure:Error|null=null;let blocks:Float32Array[][]=[];let frames=0,n=0;
  const closed=()=>{failure=new Error('Entrée audio déconnectée.');};
  try{
